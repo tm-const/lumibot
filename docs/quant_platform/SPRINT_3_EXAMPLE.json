@@ -1,0 +1,1251 @@
+[
+  {
+    "strategy_id": "bull_call_spread",
+    "definition_version": "0.1.0",
+    "observed_at": "2026-12-19T15:00:00Z",
+    "construction": {
+      "status": "constructed",
+      "proposal": {
+        "strategy_id": "bull_call_spread",
+        "implementation_version": "0.1.0",
+        "underlying": "DEMO",
+        "legs": [
+          {
+            "observation": {
+              "contract": {
+                "symbol": "DEMO270115C00100000",
+                "underlying": "DEMO",
+                "expiration": "2027-01-15",
+                "strike": 100.0,
+                "right": "call",
+                "provenance": {
+                  "source": "synthetic_fixture",
+                  "feed": "synthetic",
+                  "asset_class": "option",
+                  "event_time": "2026-12-19T15:00:00Z",
+                  "received_at": "2026-12-19T15:00:00Z",
+                  "nature": [
+                    "synthetic"
+                  ]
+                },
+                "metadata": {
+                  "provider_id": null,
+                  "exercise_style": "european",
+                  "multiplier": 100.0,
+                  "deliverable_size": 100.0,
+                  "tradable": true,
+                  "status": null,
+                  "open_interest": 1000,
+                  "open_interest_date": "2026-12-19",
+                  "deliverables_json": null
+                }
+              },
+              "quote": {
+                "symbol": "DEMO270115C00100000",
+                "bid": 2.8222267410476123,
+                "ask": 2.922226741047612,
+                "bid_size": 100.0,
+                "ask_size": 100.0,
+                "provenance": {
+                  "source": "synthetic_fixture",
+                  "feed": "synthetic",
+                  "asset_class": "option",
+                  "event_time": "2026-12-19T15:00:00Z",
+                  "received_at": "2026-12-19T15:00:00Z",
+                  "nature": [
+                    "synthetic"
+                  ]
+                }
+              },
+              "greeks": {
+                "delta": 0.5310350888564322,
+                "gamma": 0.05822593115712704,
+                "theta": -0.05535576649968775,
+                "vega": 0.10867511123504875,
+                "rho": 0.03750143666959536
+              },
+              "implied_volatility": 0.25,
+              "analytics_time": "2026-12-19T15:00:00Z",
+              "volume": 100,
+              "volume_date": null,
+              "quality": {
+                "flags": []
+              }
+            },
+            "direction": 1,
+            "ratio": 1,
+            "position_intent": "buy_to_open"
+          },
+          {
+            "observation": {
+              "contract": {
+                "symbol": "DEMO270115C00105000",
+                "underlying": "DEMO",
+                "expiration": "2027-01-15",
+                "strike": 105.0,
+                "right": "call",
+                "provenance": {
+                  "source": "synthetic_fixture",
+                  "feed": "synthetic",
+                  "asset_class": "option",
+                  "event_time": "2026-12-19T15:00:00Z",
+                  "received_at": "2026-12-19T15:00:00Z",
+                  "nature": [
+                    "synthetic"
+                  ]
+                },
+                "metadata": {
+                  "provider_id": null,
+                  "exercise_style": "european",
+                  "multiplier": 100.0,
+                  "deliverable_size": 100.0,
+                  "tradable": true,
+                  "status": null,
+                  "open_interest": 1000,
+                  "open_interest_date": "2026-12-19",
+                  "deliverables_json": null
+                }
+              },
+              "quote": {
+                "symbol": "DEMO270115C00105000",
+                "bid": 0.9990333120961459,
+                "ask": 1.099033312096146,
+                "bid_size": 100.0,
+                "ask_size": 100.0,
+                "provenance": {
+                  "source": "synthetic_fixture",
+                  "feed": "synthetic",
+                  "asset_class": "option",
+                  "event_time": "2026-12-19T15:00:00Z",
+                  "received_at": "2026-12-19T15:00:00Z",
+                  "nature": [
+                    "synthetic"
+                  ]
+                }
+              },
+              "greeks": {
+                "delta": 0.2622622721691538,
+                "gamma": 0.04769702155940131,
+                "theta": -0.043595635598645696,
+                "vega": 0.08902355051326614,
+                "rho": 0.018796672161817102
+              },
+              "implied_volatility": 0.25,
+              "analytics_time": "2026-12-19T15:00:00Z",
+              "volume": 100,
+              "volume_date": null,
+              "quality": {
+                "flags": []
+              }
+            },
+            "direction": -1,
+            "ratio": 1,
+            "position_intent": "sell_to_open"
+          }
+        ],
+        "quantity": 1,
+        "observed_at": "2026-12-19T15:00:00Z",
+        "required_broker_capabilities": [
+          "native_option_mleg"
+        ],
+        "execution_eligible": false,
+        "warnings": [
+          "Proposal only; independent risk approval and broker qualification are absent",
+          "Payoff assumes standard unadjusted deliverables and intact option packages"
+        ]
+      },
+      "rejected": {
+        "leg_1:DEMO270115C00090000": [
+          "strike"
+        ],
+        "leg_1:DEMO270115C00095000": [
+          "strike"
+        ],
+        "leg_1:DEMO270115C00105000": [
+          "strike"
+        ],
+        "leg_1:DEMO270115C00110000": [
+          "strike"
+        ],
+        "leg_1:DEMO270115P00090000": [
+          "right",
+          "strike"
+        ],
+        "leg_1:DEMO270115P00095000": [
+          "right",
+          "strike"
+        ],
+        "leg_1:DEMO270115P00100000": [
+          "right"
+        ],
+        "leg_1:DEMO270115P00105000": [
+          "right",
+          "strike"
+        ],
+        "leg_1:DEMO270115P00110000": [
+          "right",
+          "strike"
+        ],
+        "leg_2:DEMO270115C00090000": [
+          "strike"
+        ],
+        "leg_2:DEMO270115C00095000": [
+          "strike"
+        ],
+        "leg_2:DEMO270115C00100000": [
+          "strike"
+        ],
+        "leg_2:DEMO270115C00110000": [
+          "strike"
+        ],
+        "leg_2:DEMO270115P00090000": [
+          "right",
+          "strike"
+        ],
+        "leg_2:DEMO270115P00095000": [
+          "right",
+          "strike"
+        ],
+        "leg_2:DEMO270115P00100000": [
+          "right",
+          "strike"
+        ],
+        "leg_2:DEMO270115P00105000": [
+          "right"
+        ],
+        "leg_2:DEMO270115P00110000": [
+          "right",
+          "strike"
+        ]
+      },
+      "diagnostics": [
+        "Deterministic bounded candidate search; no approval"
+      ]
+    },
+    "model_assumptions": {
+      "risk_free_rate": 0.04,
+      "dividend_yield": 0.0,
+      "observed_at": "2026-12-19T15:00:00Z",
+      "expires_at": "2027-01-15T21:00:00Z",
+      "volatility_by_symbol": {
+        "DEMO270115C00090000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115C00095000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115C00100000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115C00105000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115C00110000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115P00090000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115P00095000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115P00100000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115P00105000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115P00110000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        }
+      },
+      "max_input_age_seconds": 120.0
+    },
+    "underlying_price": {
+      "symbol": "DEMO",
+      "price": 100.0,
+      "price_type": "last_trade",
+      "provenance": {
+        "source": "synthetic_fixture",
+        "feed": "synthetic",
+        "asset_class": "equity",
+        "event_time": "2026-12-19T15:00:00Z",
+        "received_at": "2026-12-19T15:00:00Z",
+        "nature": [
+          "synthetic"
+        ]
+      }
+    },
+    "market_data_quality": {
+      "chain": [],
+      "DEMO270115C00090000": [],
+      "DEMO270115C00095000": [],
+      "DEMO270115C00100000": [],
+      "DEMO270115C00105000": [],
+      "DEMO270115C00110000": [],
+      "DEMO270115P00090000": [],
+      "DEMO270115P00095000": [],
+      "DEMO270115P00100000": [],
+      "DEMO270115P00105000": [],
+      "DEMO270115P00110000": []
+    },
+    "payoff": {
+      "status": "same_expiry_terminal_estimate",
+      "estimated_entry_debit": 192.31934289514663,
+      "estimated_entry_credit": 0.0,
+      "estimated_entry_cash_outlay": 193.61934289514664,
+      "quoted_midpoint_value": 182.31934289514663,
+      "actual_fill": null,
+      "fees": 1.3,
+      "maximum_profit": 306.38065710485336,
+      "maximum_loss": 193.61934289514664,
+      "profit_unbounded": false,
+      "loss_unbounded": false,
+      "break_even_prices": [
+        101.93619342895147
+      ],
+      "zero_pnl_intervals": [],
+      "reward_to_risk": 1.5823866175951846,
+      "scenarios": [
+        {
+          "underlying_price": 70.0,
+          "pnl": -193.61934289514664
+        },
+        {
+          "underlying_price": 75.0,
+          "pnl": -193.61934289514664
+        },
+        {
+          "underlying_price": 80.0,
+          "pnl": -193.61934289514664
+        },
+        {
+          "underlying_price": 85.0,
+          "pnl": -193.61934289514664
+        },
+        {
+          "underlying_price": 90.0,
+          "pnl": -193.61934289514664
+        },
+        {
+          "underlying_price": 95.0,
+          "pnl": -193.61934289514664
+        },
+        {
+          "underlying_price": 100.0,
+          "pnl": -193.61934289514664
+        },
+        {
+          "underlying_price": 105.0,
+          "pnl": 306.38065710485336
+        },
+        {
+          "underlying_price": 110.0,
+          "pnl": 306.38065710485336
+        },
+        {
+          "underlying_price": 115.0,
+          "pnl": 306.38065710485336
+        },
+        {
+          "underlying_price": 120.0,
+          "pnl": 306.38065710485336
+        },
+        {
+          "underlying_price": 125.0,
+          "pnl": 306.38065710485336
+        },
+        {
+          "underlying_price": 130.0,
+          "pnl": 306.38065710485336
+        }
+      ],
+      "warnings": [
+        "Terminal cash-equivalent estimate; American exercise/assignment, funding, taxes and interim liquidation costs are excluded",
+        "Indicative or synthetic quotes are not executable fills"
+      ]
+    },
+    "local_model_values": {
+      "DEMO270115C00100000": {
+        "model": "european_bsm",
+        "source": "local_model",
+        "theoretical_value": 2.872226741047612,
+        "intrinsic_value": 0.0,
+        "extrinsic_value": 2.872226741047612,
+        "greeks": {
+          "delta": 0.5310350888564322,
+          "gamma": 0.05822593115712704,
+          "theta": -0.05535576649968775,
+          "vega": 0.10867511123504875,
+          "rho": 0.03750143666959536
+        },
+        "inputs": {
+          "spot": 100.0,
+          "strike": 100.0,
+          "right": "call",
+          "observed_at": "2026-12-19T15:00:00Z",
+          "expires_at": "2027-01-15T21:00:00Z",
+          "volatility": 0.25,
+          "risk_free_rate": 0.04,
+          "dividend_yield": 0.0
+        },
+        "warnings": [
+          "European valuation; not exact American value or an executable quote",
+          "Continuous dividend yield; discrete cash dividends and assignment are excluded"
+        ]
+      },
+      "DEMO270115C00105000": {
+        "model": "european_bsm",
+        "source": "local_model",
+        "theoretical_value": 1.049033312096146,
+        "intrinsic_value": 0.0,
+        "extrinsic_value": 1.049033312096146,
+        "greeks": {
+          "delta": 0.2622622721691538,
+          "gamma": 0.04769702155940131,
+          "theta": -0.043595635598645696,
+          "vega": 0.08902355051326614,
+          "rho": 0.018796672161817102
+        },
+        "inputs": {
+          "spot": 100.0,
+          "strike": 105.0,
+          "right": "call",
+          "observed_at": "2026-12-19T15:00:00Z",
+          "expires_at": "2027-01-15T21:00:00Z",
+          "volatility": 0.25,
+          "risk_free_rate": 0.04,
+          "dividend_yield": 0.0
+        },
+        "warnings": [
+          "European valuation; not exact American value or an executable quote",
+          "Continuous dividend yield; discrete cash dividends and assignment are excluded"
+        ]
+      }
+    },
+    "local_model_greeks": {
+      "delta": 26.87728166872784,
+      "gamma": 1.052890959772574,
+      "theta": -1.1760130901042052,
+      "vega": 1.9651560721782602,
+      "rho": 1.8704764507778253
+    },
+    "provider_greeks": {
+      "DEMO270115C00100000": {
+        "reported_greeks": {
+          "delta": 0.5310350888564322,
+          "gamma": 0.05822593115712704,
+          "theta": -0.05535576649968775,
+          "vega": 0.10867511123504875,
+          "rho": 0.03750143666959536
+        },
+        "analytics_time": "2026-12-19T15:00:00+00:00",
+        "source": "synthetic_fixture",
+        "units": "provider units retained; not mixed with local exposure units"
+      },
+      "DEMO270115C00105000": {
+        "reported_greeks": {
+          "delta": 0.2622622721691538,
+          "gamma": 0.04769702155940131,
+          "theta": -0.043595635598645696,
+          "vega": 0.08902355051326614,
+          "rho": 0.018796672161817102
+        },
+        "analytics_time": "2026-12-19T15:00:00+00:00",
+        "source": "synthetic_fixture",
+        "units": "provider units retained; not mixed with local exposure units"
+      }
+    },
+    "estimated_terminal_risk": 193.61934289514664,
+    "warnings": [
+      "Proposal only; independent risk approval and broker qualification are absent",
+      "Payoff assumes standard unadjusted deliverables and intact option packages",
+      "European valuation; not exact American value or an executable quote",
+      "Continuous dividend yield; discrete cash dividends and assignment are excluded"
+    ],
+    "risk_approved": false,
+    "execution_eligible": false
+  },
+  {
+    "strategy_id": "iron_condor",
+    "definition_version": "0.1.0",
+    "observed_at": "2026-12-19T15:00:00Z",
+    "construction": {
+      "status": "constructed",
+      "proposal": {
+        "strategy_id": "iron_condor",
+        "implementation_version": "0.1.0",
+        "underlying": "DEMO",
+        "legs": [
+          {
+            "observation": {
+              "contract": {
+                "symbol": "DEMO270115P00090000",
+                "underlying": "DEMO",
+                "expiration": "2027-01-15",
+                "strike": 90.0,
+                "right": "put",
+                "provenance": {
+                  "source": "synthetic_fixture",
+                  "feed": "synthetic",
+                  "asset_class": "option",
+                  "event_time": "2026-12-19T15:00:00Z",
+                  "received_at": "2026-12-19T15:00:00Z",
+                  "nature": [
+                    "synthetic"
+                  ]
+                },
+                "metadata": {
+                  "provider_id": null,
+                  "exercise_style": "european",
+                  "multiplier": 100.0,
+                  "deliverable_size": 100.0,
+                  "tradable": true,
+                  "status": null,
+                  "open_interest": 1000,
+                  "open_interest_date": "2026-12-19",
+                  "deliverables_json": null
+                }
+              },
+              "quote": {
+                "symbol": "DEMO270115P00090000",
+                "bid": 0.10531154856354234,
+                "ask": 0.20531154856354233,
+                "bid_size": 100.0,
+                "ask_size": 100.0,
+                "provenance": {
+                  "source": "synthetic_fixture",
+                  "feed": "synthetic",
+                  "asset_class": "option",
+                  "event_time": "2026-12-19T15:00:00Z",
+                  "received_at": "2026-12-19T15:00:00Z",
+                  "nature": [
+                    "synthetic"
+                  ]
+                }
+              },
+              "greeks": {
+                "delta": -0.05258538282459253,
+                "gamma": 0.01571630648550991,
+                "theta": -0.01286244324241352,
+                "vega": 0.029333517241790754,
+                "rho": -0.004041846791654006
+              },
+              "implied_volatility": 0.25,
+              "analytics_time": "2026-12-19T15:00:00Z",
+              "volume": 100,
+              "volume_date": null,
+              "quality": {
+                "flags": []
+              }
+            },
+            "direction": 1,
+            "ratio": 1,
+            "position_intent": "buy_to_open"
+          },
+          {
+            "observation": {
+              "contract": {
+                "symbol": "DEMO270115P00095000",
+                "underlying": "DEMO",
+                "expiration": "2027-01-15",
+                "strike": 95.0,
+                "right": "put",
+                "provenance": {
+                  "source": "synthetic_fixture",
+                  "feed": "synthetic",
+                  "asset_class": "option",
+                  "event_time": "2026-12-19T15:00:00Z",
+                  "received_at": "2026-12-19T15:00:00Z",
+                  "nature": [
+                    "synthetic"
+                  ]
+                },
+                "metadata": {
+                  "provider_id": null,
+                  "exercise_style": "european",
+                  "multiplier": 100.0,
+                  "deliverable_size": 100.0,
+                  "tradable": true,
+                  "status": null,
+                  "open_interest": 1000,
+                  "open_interest_date": "2026-12-19",
+                  "deliverables_json": null
+                }
+              },
+              "quote": {
+                "symbol": "DEMO270115P00095000",
+                "bid": 0.7564636226099821,
+                "ask": 0.8564636226099822,
+                "bid_size": 100.0,
+                "ask_size": 100.0,
+                "provenance": {
+                  "source": "synthetic_fixture",
+                  "feed": "synthetic",
+                  "asset_class": "option",
+                  "event_time": "2026-12-19T15:00:00Z",
+                  "received_at": "2026-12-19T15:00:00Z",
+                  "nature": [
+                    "synthetic"
+                  ]
+                }
+              },
+              "greeks": {
+                "delta": -0.20361588790963076,
+                "gamma": 0.04142683641493248,
+                "theta": -0.033148395296228705,
+                "vega": 0.0773206364593774,
+                "rho": -0.015803545979996322
+              },
+              "implied_volatility": 0.25,
+              "analytics_time": "2026-12-19T15:00:00Z",
+              "volume": 100,
+              "volume_date": null,
+              "quality": {
+                "flags": []
+              }
+            },
+            "direction": -1,
+            "ratio": 1,
+            "position_intent": "sell_to_open"
+          },
+          {
+            "observation": {
+              "contract": {
+                "symbol": "DEMO270115C00105000",
+                "underlying": "DEMO",
+                "expiration": "2027-01-15",
+                "strike": 105.0,
+                "right": "call",
+                "provenance": {
+                  "source": "synthetic_fixture",
+                  "feed": "synthetic",
+                  "asset_class": "option",
+                  "event_time": "2026-12-19T15:00:00Z",
+                  "received_at": "2026-12-19T15:00:00Z",
+                  "nature": [
+                    "synthetic"
+                  ]
+                },
+                "metadata": {
+                  "provider_id": null,
+                  "exercise_style": "european",
+                  "multiplier": 100.0,
+                  "deliverable_size": 100.0,
+                  "tradable": true,
+                  "status": null,
+                  "open_interest": 1000,
+                  "open_interest_date": "2026-12-19",
+                  "deliverables_json": null
+                }
+              },
+              "quote": {
+                "symbol": "DEMO270115C00105000",
+                "bid": 0.9990333120961459,
+                "ask": 1.099033312096146,
+                "bid_size": 100.0,
+                "ask_size": 100.0,
+                "provenance": {
+                  "source": "synthetic_fixture",
+                  "feed": "synthetic",
+                  "asset_class": "option",
+                  "event_time": "2026-12-19T15:00:00Z",
+                  "received_at": "2026-12-19T15:00:00Z",
+                  "nature": [
+                    "synthetic"
+                  ]
+                }
+              },
+              "greeks": {
+                "delta": 0.2622622721691538,
+                "gamma": 0.04769702155940131,
+                "theta": -0.043595635598645696,
+                "vega": 0.08902355051326614,
+                "rho": 0.018796672161817102
+              },
+              "implied_volatility": 0.25,
+              "analytics_time": "2026-12-19T15:00:00Z",
+              "volume": 100,
+              "volume_date": null,
+              "quality": {
+                "flags": []
+              }
+            },
+            "direction": -1,
+            "ratio": 1,
+            "position_intent": "sell_to_open"
+          },
+          {
+            "observation": {
+              "contract": {
+                "symbol": "DEMO270115C00110000",
+                "underlying": "DEMO",
+                "expiration": "2027-01-15",
+                "strike": 110.0,
+                "right": "call",
+                "provenance": {
+                  "source": "synthetic_fixture",
+                  "feed": "synthetic",
+                  "asset_class": "option",
+                  "event_time": "2026-12-19T15:00:00Z",
+                  "received_at": "2026-12-19T15:00:00Z",
+                  "nature": [
+                    "synthetic"
+                  ]
+                },
+                "metadata": {
+                  "provider_id": null,
+                  "exercise_style": "european",
+                  "multiplier": 100.0,
+                  "deliverable_size": 100.0,
+                  "tradable": true,
+                  "status": null,
+                  "open_interest": 1000,
+                  "open_interest_date": "2026-12-19",
+                  "deliverables_json": null
+                }
+              },
+              "quote": {
+                "symbol": "DEMO270115C00110000",
+                "bid": 0.241455643646648,
+                "ask": 0.341455643646648,
+                "bid_size": 100.0,
+                "ask_size": 100.0,
+                "provenance": {
+                  "source": "synthetic_fixture",
+                  "feed": "synthetic",
+                  "asset_class": "option",
+                  "event_time": "2026-12-19T15:00:00Z",
+                  "received_at": "2026-12-19T15:00:00Z",
+                  "nature": [
+                    "synthetic"
+                  ]
+                }
+              },
+              "greeks": {
+                "delta": 0.09385037436423105,
+                "gamma": 0.024522140113466824,
+                "theta": -0.021991539882656,
+                "vega": 0.045769062883011705,
+                "rho": 0.006789043941182421
+              },
+              "implied_volatility": 0.25,
+              "analytics_time": "2026-12-19T15:00:00Z",
+              "volume": 100,
+              "volume_date": null,
+              "quality": {
+                "flags": []
+              }
+            },
+            "direction": 1,
+            "ratio": 1,
+            "position_intent": "buy_to_open"
+          }
+        ],
+        "quantity": 1,
+        "observed_at": "2026-12-19T15:00:00Z",
+        "required_broker_capabilities": [
+          "native_option_mleg"
+        ],
+        "execution_eligible": false,
+        "warnings": [
+          "Proposal only; independent risk approval and broker qualification are absent",
+          "Payoff assumes standard unadjusted deliverables and intact option packages"
+        ]
+      },
+      "rejected": {
+        "leg_1:DEMO270115C00090000": [
+          "right"
+        ],
+        "leg_1:DEMO270115C00095000": [
+          "right",
+          "strike"
+        ],
+        "leg_1:DEMO270115C00100000": [
+          "right",
+          "strike"
+        ],
+        "leg_1:DEMO270115C00105000": [
+          "right",
+          "strike"
+        ],
+        "leg_1:DEMO270115C00110000": [
+          "right",
+          "strike"
+        ],
+        "leg_1:DEMO270115P00095000": [
+          "strike"
+        ],
+        "leg_1:DEMO270115P00100000": [
+          "strike"
+        ],
+        "leg_1:DEMO270115P00105000": [
+          "strike"
+        ],
+        "leg_1:DEMO270115P00110000": [
+          "strike"
+        ],
+        "leg_2:DEMO270115C00090000": [
+          "right",
+          "strike"
+        ],
+        "leg_2:DEMO270115C00095000": [
+          "right"
+        ],
+        "leg_2:DEMO270115C00100000": [
+          "right",
+          "strike"
+        ],
+        "leg_2:DEMO270115C00105000": [
+          "right",
+          "strike"
+        ],
+        "leg_2:DEMO270115C00110000": [
+          "right",
+          "strike"
+        ],
+        "leg_2:DEMO270115P00090000": [
+          "strike"
+        ],
+        "leg_2:DEMO270115P00100000": [
+          "strike"
+        ],
+        "leg_2:DEMO270115P00105000": [
+          "strike"
+        ],
+        "leg_2:DEMO270115P00110000": [
+          "strike"
+        ],
+        "leg_3:DEMO270115C00090000": [
+          "strike"
+        ],
+        "leg_3:DEMO270115C00095000": [
+          "strike"
+        ],
+        "leg_3:DEMO270115C00100000": [
+          "strike"
+        ],
+        "leg_3:DEMO270115C00110000": [
+          "strike"
+        ],
+        "leg_3:DEMO270115P00090000": [
+          "right",
+          "strike"
+        ],
+        "leg_3:DEMO270115P00095000": [
+          "right",
+          "strike"
+        ],
+        "leg_3:DEMO270115P00100000": [
+          "right",
+          "strike"
+        ],
+        "leg_3:DEMO270115P00105000": [
+          "right"
+        ],
+        "leg_3:DEMO270115P00110000": [
+          "right",
+          "strike"
+        ],
+        "leg_4:DEMO270115C00090000": [
+          "strike"
+        ],
+        "leg_4:DEMO270115C00095000": [
+          "strike"
+        ],
+        "leg_4:DEMO270115C00100000": [
+          "strike"
+        ],
+        "leg_4:DEMO270115C00105000": [
+          "strike"
+        ],
+        "leg_4:DEMO270115P00090000": [
+          "right",
+          "strike"
+        ],
+        "leg_4:DEMO270115P00095000": [
+          "right",
+          "strike"
+        ],
+        "leg_4:DEMO270115P00100000": [
+          "right",
+          "strike"
+        ],
+        "leg_4:DEMO270115P00105000": [
+          "right",
+          "strike"
+        ],
+        "leg_4:DEMO270115P00110000": [
+          "right"
+        ]
+      },
+      "diagnostics": [
+        "Deterministic bounded candidate search; no approval"
+      ]
+    },
+    "model_assumptions": {
+      "risk_free_rate": 0.04,
+      "dividend_yield": 0.0,
+      "observed_at": "2026-12-19T15:00:00Z",
+      "expires_at": "2027-01-15T21:00:00Z",
+      "volatility_by_symbol": {
+        "DEMO270115C00090000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115C00095000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115C00100000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115C00105000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115C00110000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115P00090000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115P00095000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115P00100000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115P00105000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        },
+        "DEMO270115P00110000": {
+          "value": 0.25,
+          "observed_at": "2026-12-19T15:00:00Z",
+          "source": "explicit_demo_assumption"
+        }
+      },
+      "max_input_age_seconds": 120.0
+    },
+    "underlying_price": {
+      "symbol": "DEMO",
+      "price": 100.0,
+      "price_type": "last_trade",
+      "provenance": {
+        "source": "synthetic_fixture",
+        "feed": "synthetic",
+        "asset_class": "equity",
+        "event_time": "2026-12-19T15:00:00Z",
+        "received_at": "2026-12-19T15:00:00Z",
+        "nature": [
+          "synthetic"
+        ]
+      }
+    },
+    "market_data_quality": {
+      "chain": [],
+      "DEMO270115C00090000": [],
+      "DEMO270115C00095000": [],
+      "DEMO270115C00100000": [],
+      "DEMO270115C00105000": [],
+      "DEMO270115C00110000": [],
+      "DEMO270115P00090000": [],
+      "DEMO270115P00095000": [],
+      "DEMO270115P00100000": [],
+      "DEMO270115P00105000": [],
+      "DEMO270115P00110000": []
+    },
+    "payoff": {
+      "status": "same_expiry_terminal_estimate",
+      "estimated_entry_debit": 0.0,
+      "estimated_entry_credit": 120.87297424959377,
+      "estimated_entry_cash_outlay": -118.27297424959377,
+      "quoted_midpoint_value": -140.87297424959377,
+      "actual_fill": null,
+      "fees": 2.6,
+      "maximum_profit": 118.27297424959377,
+      "maximum_loss": 381.72702575040626,
+      "profit_unbounded": false,
+      "loss_unbounded": false,
+      "break_even_prices": [
+        93.81727025750406,
+        106.18272974249594
+      ],
+      "zero_pnl_intervals": [],
+      "reward_to_risk": 0.30983652262265293,
+      "scenarios": [
+        {
+          "underlying_price": 70.0,
+          "pnl": -381.72702575040626
+        },
+        {
+          "underlying_price": 75.0,
+          "pnl": -381.72702575040626
+        },
+        {
+          "underlying_price": 80.0,
+          "pnl": -381.72702575040626
+        },
+        {
+          "underlying_price": 85.0,
+          "pnl": -381.72702575040626
+        },
+        {
+          "underlying_price": 90.0,
+          "pnl": -381.72702575040626
+        },
+        {
+          "underlying_price": 95.0,
+          "pnl": 118.27297424959377
+        },
+        {
+          "underlying_price": 100.0,
+          "pnl": 118.27297424959377
+        },
+        {
+          "underlying_price": 105.0,
+          "pnl": 118.27297424959377
+        },
+        {
+          "underlying_price": 110.0,
+          "pnl": -381.72702575040626
+        },
+        {
+          "underlying_price": 115.0,
+          "pnl": -381.72702575040626
+        },
+        {
+          "underlying_price": 120.0,
+          "pnl": -381.72702575040626
+        },
+        {
+          "underlying_price": 125.0,
+          "pnl": -381.72702575040626
+        },
+        {
+          "underlying_price": 130.0,
+          "pnl": -381.72702575040626
+        }
+      ],
+      "warnings": [
+        "Terminal cash-equivalent estimate; American exercise/assignment, funding, taxes and interim liquidation costs are excluded",
+        "Indicative or synthetic quotes are not executable fills"
+      ]
+    },
+    "local_model_values": {
+      "DEMO270115P00090000": {
+        "model": "european_bsm",
+        "source": "local_model",
+        "theoretical_value": 0.15531154856354235,
+        "intrinsic_value": 0.0,
+        "extrinsic_value": 0.15531154856354235,
+        "greeks": {
+          "delta": -0.05258538282459253,
+          "gamma": 0.01571630648550991,
+          "theta": -0.01286244324241352,
+          "vega": 0.029333517241790754,
+          "rho": -0.004041846791654006
+        },
+        "inputs": {
+          "spot": 100.0,
+          "strike": 90.0,
+          "right": "put",
+          "observed_at": "2026-12-19T15:00:00Z",
+          "expires_at": "2027-01-15T21:00:00Z",
+          "volatility": 0.25,
+          "risk_free_rate": 0.04,
+          "dividend_yield": 0.0
+        },
+        "warnings": [
+          "European valuation; not exact American value or an executable quote",
+          "Continuous dividend yield; discrete cash dividends and assignment are excluded"
+        ]
+      },
+      "DEMO270115P00095000": {
+        "model": "european_bsm",
+        "source": "local_model",
+        "theoretical_value": 0.8064636226099822,
+        "intrinsic_value": 0.0,
+        "extrinsic_value": 0.8064636226099822,
+        "greeks": {
+          "delta": -0.20361588790963076,
+          "gamma": 0.04142683641493248,
+          "theta": -0.033148395296228705,
+          "vega": 0.0773206364593774,
+          "rho": -0.015803545979996322
+        },
+        "inputs": {
+          "spot": 100.0,
+          "strike": 95.0,
+          "right": "put",
+          "observed_at": "2026-12-19T15:00:00Z",
+          "expires_at": "2027-01-15T21:00:00Z",
+          "volatility": 0.25,
+          "risk_free_rate": 0.04,
+          "dividend_yield": 0.0
+        },
+        "warnings": [
+          "European valuation; not exact American value or an executable quote",
+          "Continuous dividend yield; discrete cash dividends and assignment are excluded"
+        ]
+      },
+      "DEMO270115C00105000": {
+        "model": "european_bsm",
+        "source": "local_model",
+        "theoretical_value": 1.049033312096146,
+        "intrinsic_value": 0.0,
+        "extrinsic_value": 1.049033312096146,
+        "greeks": {
+          "delta": 0.2622622721691538,
+          "gamma": 0.04769702155940131,
+          "theta": -0.043595635598645696,
+          "vega": 0.08902355051326614,
+          "rho": 0.018796672161817102
+        },
+        "inputs": {
+          "spot": 100.0,
+          "strike": 105.0,
+          "right": "call",
+          "observed_at": "2026-12-19T15:00:00Z",
+          "expires_at": "2027-01-15T21:00:00Z",
+          "volatility": 0.25,
+          "risk_free_rate": 0.04,
+          "dividend_yield": 0.0
+        },
+        "warnings": [
+          "European valuation; not exact American value or an executable quote",
+          "Continuous dividend yield; discrete cash dividends and assignment are excluded"
+        ]
+      },
+      "DEMO270115C00110000": {
+        "model": "european_bsm",
+        "source": "local_model",
+        "theoretical_value": 0.291455643646648,
+        "intrinsic_value": 0.0,
+        "extrinsic_value": 0.291455643646648,
+        "greeks": {
+          "delta": 0.09385037436423105,
+          "gamma": 0.024522140113466824,
+          "theta": -0.021991539882656,
+          "vega": 0.045769062883011705,
+          "rho": 0.006789043941182421
+        },
+        "inputs": {
+          "spot": 100.0,
+          "strike": 110.0,
+          "right": "call",
+          "observed_at": "2026-12-19T15:00:00Z",
+          "expires_at": "2027-01-15T21:00:00Z",
+          "volatility": 0.25,
+          "risk_free_rate": 0.04,
+          "dividend_yield": 0.0
+        },
+        "warnings": [
+          "European valuation; not exact American value or an executable quote",
+          "Continuous dividend yield; discrete cash dividends and assignment are excluded"
+        ]
+      }
+    },
+    "local_model_greeks": {
+      "delta": -1.7381392719884552,
+      "gamma": -4.888541137535705,
+      "theta": 4.189004776980488,
+      "vega": -9.124160684784108,
+      "rho": -0.024592903229236573
+    },
+    "provider_greeks": {
+      "DEMO270115P00090000": {
+        "reported_greeks": {
+          "delta": -0.05258538282459253,
+          "gamma": 0.01571630648550991,
+          "theta": -0.01286244324241352,
+          "vega": 0.029333517241790754,
+          "rho": -0.004041846791654006
+        },
+        "analytics_time": "2026-12-19T15:00:00+00:00",
+        "source": "synthetic_fixture",
+        "units": "provider units retained; not mixed with local exposure units"
+      },
+      "DEMO270115P00095000": {
+        "reported_greeks": {
+          "delta": -0.20361588790963076,
+          "gamma": 0.04142683641493248,
+          "theta": -0.033148395296228705,
+          "vega": 0.0773206364593774,
+          "rho": -0.015803545979996322
+        },
+        "analytics_time": "2026-12-19T15:00:00+00:00",
+        "source": "synthetic_fixture",
+        "units": "provider units retained; not mixed with local exposure units"
+      },
+      "DEMO270115C00105000": {
+        "reported_greeks": {
+          "delta": 0.2622622721691538,
+          "gamma": 0.04769702155940131,
+          "theta": -0.043595635598645696,
+          "vega": 0.08902355051326614,
+          "rho": 0.018796672161817102
+        },
+        "analytics_time": "2026-12-19T15:00:00+00:00",
+        "source": "synthetic_fixture",
+        "units": "provider units retained; not mixed with local exposure units"
+      },
+      "DEMO270115C00110000": {
+        "reported_greeks": {
+          "delta": 0.09385037436423105,
+          "gamma": 0.024522140113466824,
+          "theta": -0.021991539882656,
+          "vega": 0.045769062883011705,
+          "rho": 0.006789043941182421
+        },
+        "analytics_time": "2026-12-19T15:00:00+00:00",
+        "source": "synthetic_fixture",
+        "units": "provider units retained; not mixed with local exposure units"
+      }
+    },
+    "estimated_terminal_risk": 381.72702575040626,
+    "warnings": [
+      "Proposal only; independent risk approval and broker qualification are absent",
+      "Payoff assumes standard unadjusted deliverables and intact option packages",
+      "European valuation; not exact American value or an executable quote",
+      "Continuous dividend yield; discrete cash dividends and assignment are excluded"
+    ],
+    "risk_approved": false,
+    "execution_eligible": false
+  }
+]

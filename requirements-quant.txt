@@ -10,3 +10,5 @@ duckdb>=2,<3
 pyarrow>=26,<27
 pydantic>=2,<3
 requests>=2,<3
+numpy>=2,<2.5
+scipy>=1.14,<2

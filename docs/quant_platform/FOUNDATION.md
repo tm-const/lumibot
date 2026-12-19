@@ -2,10 +2,14 @@
 Paper-only research extensions for a pinned LumiBot checkout.
 
 Last Updated: 2026-12-18
-Status: Phase 1 baseline; extended by Sprint 2
+Status: Phase 1 baseline; extended by Sprints 2 and 3
 Audience: Platform contributors
 
 ## Overview
+
+Current quantitative analytics and proposal-only construction are documented
+in [SPRINT_3.md](SPRINT_3.md). European valuations do not imply American pricing
+accuracy, research approval or execution permission.
 
 Current data infrastructure, scanner, storage and draft strategy registry are
 documented in [SPRINT_2.md](SPRINT_2.md). This page retains the Phase 1 baseline;

@@ -230,6 +230,10 @@ PYTHON_DOTENV_DISABLED=1 LUMIBOT_DISABLE_DOTENV=1 LUMIBOT_CACHE_FOLDER=.cache/lu
 
 ## Next sprint
 
+Sprint 3 implementation and qualifications are now recorded in
+[SPRINT_3.md](SPRINT_3.md) and [SPRINT_3_VALIDATION.md](SPRINT_3_VALIDATION.md).
+The following paragraph preserves the Sprint 2 handoff scope.
+
 Implement deterministic pricing-model interfaces and contract-selection tests
 using synthetic or explicitly licensed data. Define risk inputs, package payoff
 conventions, Greeks timestamp requirements and native multi-leg request tests

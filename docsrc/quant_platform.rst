@@ -19,3 +19,11 @@ registry. Indicative options prices are not exchange NBBO quotes. Missing
 Greeks, IV and daily volume are never fabricated. Strategy definitions are
 metadata only and remain execution-ineligible. See
 ``docs/quant_platform/SPRINT_2.md`` for commands and known provider limitations.
+
+Sprint 3 adds European BSM pricing, explicit-input implied volatility, local
+Greeks, volatility diagnostics and ten proposal-only strategy builders. Theta
+is per calendar day; vega and rho are per one percentage point. Same-expiry
+payoffs use ask for purchases and bid for sales, with configurable fees.
+American exercise and cross-expiration valuation remain unsupported. Registry
+research status and execution eligibility remain unchanged. See
+``docs/quant_platform/SPRINT_3.md`` for assumptions and demonstrations.

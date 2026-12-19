@@ -105,16 +105,30 @@ class StrategyRegistry:
             and (execution_eligible is None or execution_eligible == d.execution_eligible)
         )
 
+    def implementations(self):
+        """Implementation metadata does not change research or execution status."""
+        from quant_lab.strategies.analysis import implementation_metadata
+
+        return tuple(implementation_metadata(item) for item in self.definitions)
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--schema", action="store_true")
+    parser.add_argument("--implementations", action="store_true")
     args = parser.parse_args()
     print(
         json.dumps(
             StrategyDefinition.model_json_schema()
             if args.schema
-            else [d.model_dump(mode="json") for d in StrategyRegistry.load().definitions],
+            else [
+                d.model_dump(mode="json")
+                for d in (
+                    StrategyRegistry.load().implementations()
+                    if args.implementations
+                    else StrategyRegistry.load().definitions
+                )
+            ],
             indent=2,
         )
     )

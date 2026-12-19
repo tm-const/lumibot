@@ -2,9 +2,19 @@
 
 This fork adds a paper-only research platform in `quant_lab/`. The user's
 explicit sprint scope takes precedence over upstream release/agent conventions
-below. Sprint 2 adds read-only Alpaca Basic data, scanning, local storage and
-draft strategy metadata. Do not publish upstream releases or implement executable
-strategies, dashboards, agents or live trading as part of this work.
+below. Sprint 3 adds pure quantitative analytics and proposal-only multi-leg
+construction to the Sprint 2 data infrastructure. Do not publish upstream
+releases, enable order submission, or implement dashboards, agents or live trading.
+
+- Read `docs/quant_platform/SPRINT_3.md` before modifying analytics/proposals.
+- BSM values are European research estimates, not exact American prices or fills.
+  Rate, dividend, volatility and expiry assumptions must be explicit and timestamped.
+- Local Greek units: theta/day; vega and rho per +1 percentage point. Scale by
+  signed leg ratios, package quantity and the explicit contract multiplier.
+- Separate proposal implementation/test status from research approval and execution
+  eligibility. All registry entries remain draft; independent risk approval is absent.
+- Do not silently impute volatility, infer fills, weaken scanner filters, or
+  apply same-expiry payoff bounds to cross-expiration packages.
 
 - Read `docs/quant_platform/SPRINT_2.md` for the current data and registry runbook.
 - Always explicitly request IEX stocks and indicative options. Never label
