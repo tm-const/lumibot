@@ -3,7 +3,9 @@
 import json
 import time
 from contextlib import asynccontextmanager
+from datetime import date
 from importlib.metadata import version
+from typing import Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -24,6 +26,7 @@ from quant_lab.terminal.config import TerminalConfig
 from quant_lab.terminal.reporting import quantstats_report
 from quant_lab.terminal.schemas import (
     BuildRequest,
+    ContractComparison,
     DatasetUpload,
     Envelope,
     LoginRequest,
@@ -43,6 +46,7 @@ from quant_lab.terminal.security import (
 )
 from quant_lab.terminal.services import (
     build_strategy,
+    compare_contracts,
     dataset_summary,
     market_view,
     option_rows,
@@ -110,6 +114,7 @@ def create_app(config: TerminalConfig):
             ]
         ),
     )
+    store.purge_expired(force=True)
     if config.environment == "demo":
         seed_demo(store)
 
@@ -417,14 +422,18 @@ def create_app(config: TerminalConfig):
         underlying: str,
         as_of: AwareDatetime,
         expiration: str | None = None,
-        right: str | None = None,
+        expiration_start: date | None = None,
+        expiration_end: date | None = None,
+        right: Literal["call", "put"] | None = None,
         min_strike: float | None = None,
         max_strike: float | None = None,
         min_oi: float | None = None,
         min_volume: float | None = None,
         min_iv: float | None = None,
         max_iv: float | None = None,
-        moneyness: str | None = None,
+        moneyness: Literal["ATM", "ITM", "OTM"] | None = None,
+        min_premium: float | None = Query(None, ge=0),
+        max_premium: float | None = Query(None, ge=0),
         max_spread: float | None = None,
         min_delta: float | None = None,
         max_delta: float | None = None,
@@ -439,6 +448,8 @@ def create_app(config: TerminalConfig):
             r
             for r in rows
             if (expiration is None or r["expiration"] == expiration)
+            and (expiration_start is None or r["expiration"] >= expiration_start.isoformat())
+            and (expiration_end is None or r["expiration"] <= expiration_end.isoformat())
             and (right is None or r["right"] == right)
             and (min_strike is None or r["strike"] >= min_strike)
             and (max_strike is None or r["strike"] <= max_strike)
@@ -448,6 +459,8 @@ def create_app(config: TerminalConfig):
             and (max_iv is None or r["iv"] is not None and r["iv"] <= max_iv)
             and (moneyness is None or r["moneyness"] == moneyness)
             and (max_spread is None or r["spread"] is not None and r["spread"] <= max_spread)
+            and (min_premium is None or r["midpoint"] is not None and r["midpoint"] >= min_premium)
+            and (max_premium is None or r["midpoint"] is not None and r["midpoint"] <= max_premium)
             and (
                 min_delta is None
                 or r["greeks"]
@@ -484,6 +497,11 @@ def create_app(config: TerminalConfig):
                 "note": "Midpoints are research marks; missing trades stay null",
             },
         )
+
+    @app.post("/api/v1/options/{dataset_id}/compare", response_model=Envelope)
+    def comparison(dataset_id: str, body: ContractComparison, request: Request):
+        data = store.dataset(dataset_id, authorize(request, write=True))
+        return envelope(request, compare_contracts(data, body))
 
     @app.post("/api/v1/pricing", response_model=Envelope)
     def pricing(body: PricingRequest, request: Request):
@@ -599,6 +617,26 @@ def create_app(config: TerminalConfig):
         key = store.save_item(user, body.kind, body.title, body.tags, body.payload)
         return envelope(request, {"id": key})
 
+    @app.get("/api/v1/system/demo-templates", response_model=Envelope)
+    def demo_templates(request: Request):
+        authorize(request)
+        if config.environment != "demo":
+            raise HTTPException(404, "Synthetic templates exist only in the demo environment")
+        from quant_lab.backtests.examples import example_validation_requests
+        from quant_lab.terminal.services import demo_bundle
+
+        rank, walk, mc = example_validation_requests(demo_bundle()[2])
+        return envelope(
+            request,
+            {
+                "synthetic": True,
+                "ranking": rank.model_dump(mode="json"),
+                "walk_forward": walk.model_dump(mode="json"),
+                "monte_carlo": mc,
+                "warning": "Synthetic fixtures; dates and outcomes are not observed evidence",
+            },
+        )
+
     @app.get("/api/v1/research/{item_id}", response_model=Envelope)
     def item(item_id: str, request: Request):
         return envelope(request, store.item(item_id, authorize(request)))
@@ -634,6 +672,8 @@ def create_app(config: TerminalConfig):
     def export(item_id: str, request: Request, format: str = "json"):
         user = authorize(request)
         item = store.item(item_id, user)
+        if store.check_retained_item(item_id):
+            raise HTTPException(403, "Ranking snapshots cannot be exported")
         if item["kind"] == "research":
             result = BacktestResult.model_validate(item["payload"])
             if result.data_export_policy == "local_only":

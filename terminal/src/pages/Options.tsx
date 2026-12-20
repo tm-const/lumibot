@@ -9,6 +9,7 @@ import {
   type OptionRow,
   type Scenario,
   type Strategy,
+  type Job,
 } from "../api";
 import type { TerminalContext } from "../context";
 import {
@@ -75,7 +76,38 @@ function Chain({ context }: { context: TerminalContext }) {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<OptionRow[]>([]);
   const [columns, setColumns] = useState(false);
+  const [advanced, setAdvanced] = useState<Record<string, string>>({});
+  const [rate, setRate] = useState("0.04");
+  const [yieldRate, setYieldRate] = useState("0");
+  const [volatility, setVolatility] = useState("");
+  const comparison = useMutation({
+    mutationFn: () =>
+      api<{
+        items: Array<{
+          symbol: string;
+          theoretical_price: number | null;
+          midpoint_minus_model: number | null;
+          warnings: string[];
+        }>;
+        interpretation: string;
+      }>("/options/" + context.dataset?.id + "/compare", {
+        underlying: context.symbol,
+        as_of: context.asOf,
+        symbols: selected.map((r) => r.symbol),
+        risk_free_rate: Number(rate),
+        dividend_yield: Number(yieldRate),
+        volatility: volatility ? Number(volatility) : null,
+      }),
+  });
   const filters = {
+    ...Object.fromEntries(
+      Object.entries(advanced)
+        .filter(([, v]) => v !== "")
+        .map(([k, v]) => [
+          k,
+          k === "moneyness" || k.startsWith("expiration_") ? v : Number(v),
+        ]),
+    ),
     right: right || undefined,
     expiration: expiration || undefined,
     min_strike: minimum ? Number(minimum) : undefined,
@@ -90,7 +122,11 @@ function Chain({ context }: { context: TerminalContext }) {
   useEffect(() => {
     setPage(0);
     setSelected([]);
-  }, [context.dataset?.id, right, expiration, minimum, maximum, oi]);
+  }, [context.dataset?.id, right, expiration, minimum, maximum, oi, advanced]);
+  useEffect(
+    () => comparison.reset(),
+    [selected, rate, yieldRate, volatility, context.asOf],
+  );
   const tableColumns: ColumnDef<OptionRow>[] = [
     {
       id: "compare",
@@ -182,6 +218,23 @@ function Chain({ context }: { context: TerminalContext }) {
               num(i.row.original.greeks?.vega, 4),
           },
           { accessorKey: "volume", header: "Volume" },
+          {
+            id: "gamma",
+            header: "Gamma",
+            cell: (i: { row: { original: OptionRow } }) =>
+              num(i.row.original.greeks?.gamma, 4),
+          },
+          {
+            id: "rho",
+            header: "Rho/pp",
+            cell: (i: { row: { original: OptionRow } }) =>
+              num(i.row.original.greeks?.rho, 4),
+          },
+          { accessorKey: "last_trade", header: "Last trade" },
+          { accessorKey: "intrinsic", header: "Intrinsic" },
+          { accessorKey: "midpoint_extrinsic", header: "Mid extrinsic" },
+          { accessorKey: "dte", header: "DTE" },
+          { accessorKey: "analytics_time", header: "Analytics UTC" },
           { accessorKey: "volume_date", header: "Volume date" },
           { accessorKey: "open_interest_date", header: "OI date" },
           { accessorKey: "multiplier", header: "Multiplier" },
@@ -250,6 +303,47 @@ function Chain({ context }: { context: TerminalContext }) {
           </select>
         </Field>
       </div>
+      <details className="card">
+        <summary>Advanced chain filters</summary>
+        <div className="form-grid">
+          {[
+            ["min_volume", "Minimum daily volume"],
+            ["max_spread", "Maximum bid–ask spread"],
+            ["min_iv", "Minimum IV (fraction)"],
+            ["max_iv", "Maximum IV (fraction)"],
+            ["min_delta", "Minimum delta"],
+            ["max_delta", "Maximum delta"],
+            ["min_premium", "Minimum midpoint premium"],
+            ["max_premium", "Maximum midpoint premium"],
+            ["expiration_start", "Expiration from"],
+            ["expiration_end", "Expiration through"],
+          ].map(([key, label]) => (
+            <Field key={key} label={label}>
+              <input
+                type={key.startsWith("expiration_") ? "date" : "number"}
+                step="any"
+                value={advanced[key] ?? ""}
+                onChange={(e) =>
+                  setAdvanced({ ...advanced, [key]: e.target.value })
+                }
+              />
+            </Field>
+          ))}
+          <Field label="Moneyness">
+            <select
+              value={advanced.moneyness ?? ""}
+              onChange={(e) =>
+                setAdvanced({ ...advanced, moneyness: e.target.value })
+              }
+            >
+              <option value="">All</option>
+              {["ATM", "ITM", "OTM"].map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      </details>
       <Notice>
         Historical snapshot · {context.asOf}. Missing last trades and analytics
         remain unavailable. Midpoints are research marks.
@@ -292,6 +386,75 @@ function Chain({ context }: { context: TerminalContext }) {
       </Card>
       {selected.length > 0 && (
         <Card title="Contract comparison">
+          <div className="toolbar wrap">
+            <Field label="Comparison annual rate (fraction)">
+              <input
+                type="number"
+                step="0.001"
+                value={rate}
+                onChange={(e) => setRate(e.target.value)}
+              />
+            </Field>
+            <Field label="Comparison dividend yield (fraction)">
+              <input
+                type="number"
+                step="0.001"
+                value={yieldRate}
+                onChange={(e) => setYieldRate(e.target.value)}
+              />
+            </Field>
+            <Field label="Comparison volatility override (fraction; optional)">
+              <input
+                type="number"
+                step="0.01"
+                value={volatility}
+                onChange={(e) => setVolatility(e.target.value)}
+                placeholder="Use dated chain IV"
+              />
+            </Field>
+            <button
+              disabled={comparison.isPending}
+              onClick={() => comparison.mutate()}
+            >
+              Compare with European model
+            </button>
+          </div>
+          {comparison.isError && (
+            <Notice kind="error">{comparison.error.message}</Notice>
+          )}
+          {comparison.data && (
+            <>
+              <Notice>
+                {comparison.data.interpretation}. Rates and continuous dividend
+                yield above are explicit research assumptions.
+              </Notice>
+              <Table
+                rows={comparison.data.items}
+                columns={[
+                  { accessorKey: "symbol", header: "Contract" },
+                  {
+                    accessorKey: "theoretical_price",
+                    header: "European model / share",
+                    cell: (i) => num(i.getValue<number | null>(), 4),
+                  },
+                  {
+                    accessorKey: "midpoint_minus_model",
+                    header: "Midpoint minus model / share",
+                    cell: (i) => num(i.getValue<number | null>(), 4),
+                  },
+                  {
+                    accessorKey: "warnings",
+                    header: "Quality and model limitations",
+                  },
+                ]}
+                caption="Backend European model comparison"
+              />
+              <details>
+                <summary>Model inputs, timestamps and provenance</summary>
+                <JsonView value={comparison.data} />
+              </details>
+            </>
+          )}
           <Table
             rows={selected}
             columns={[
@@ -801,6 +964,24 @@ function Scanner({ context }: { context: TerminalContext }) {
   const [ranking, setRanking] = useState("");
   const [error, setError] = useState("");
   const [job, setJob] = useState("");
+  const [retention, setRetention] = useState("1");
+  const ranked = useQuery({
+    queryKey: ["job", job],
+    queryFn: () => api<Job>("/jobs/" + job),
+    enabled: !!job,
+    refetchInterval: (q) =>
+      q.state.data &&
+      [
+        "succeeded",
+        "failed",
+        "canceled",
+        "expired",
+        "timed_out",
+        "interrupted",
+      ].includes(q.state.data.status)
+        ? false
+        : 1500,
+  });
   async function scan() {
     try {
       setError("");
@@ -867,6 +1048,24 @@ function Scanner({ context }: { context: TerminalContext }) {
           )}
         </Card>
         <Card title="Risk-gated strategy ranking">
+          {context.dataset?.environment === "demo" && (
+            <button
+              onClick={async () => {
+                try {
+                  const templates = await api<{ ranking: unknown }>(
+                    "/system/demo-templates",
+                  );
+                  setRanking(JSON.stringify(templates.ranking, null, 2));
+                } catch (err) {
+                  setError(
+                    err instanceof Error ? err.message : "Template unavailable",
+                  );
+                }
+              }}
+            >
+              Load synthetic ranking example
+            </button>
+          )}
           <p className="subtle">
             Submit an existing Phase 5 RankingRequest with explicit historical
             evidence and account/portfolio limits. Missing evidence produces
@@ -880,12 +1079,27 @@ function Scanner({ context }: { context: TerminalContext }) {
               placeholder="Paste a saved RankingRequest; no Python or URLs accepted"
             />
           </Field>
+          <Field label="Licensed ranking snapshot retention (hours)">
+            <input
+              type="number"
+              min={0.01}
+              max={168}
+              step={0.01}
+              value={retention}
+              onChange={(e) => setRetention(e.target.value)}
+            />
+          </Field>
+          <p className="caption">
+            Candidate inputs contain quotes. Choose retention allowed by your
+            license; ranking snapshots cannot be exported.
+          </p>
           <button
             onClick={async () => {
               try {
                 const value = await submitJob({
                   operation: "ranking",
                   request: JSON.parse(ranking),
+                  retention_hours: Number(retention),
                 });
                 setJob(value.id);
                 context.notify(
@@ -900,7 +1114,19 @@ function Scanner({ context }: { context: TerminalContext }) {
           >
             Rank research candidates
           </button>
-          {job && <p className="caption">Job {job}</p>}
+          {job && (
+            <p className="caption">
+              Job {job} · {ranked.data?.status ?? "loading"}
+            </p>
+          )}
+          {ranked.data?.result && (
+            <div aria-label="Strategy ranking result">
+              <JsonView value={ranked.data.result} />
+            </div>
+          )}
+          {ranked.data?.error && (
+            <Notice kind="error">{ranked.data.error}</Notice>
+          )}
         </Card>
       </div>
       <Notice>

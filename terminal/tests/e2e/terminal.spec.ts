@@ -83,6 +83,16 @@ test("core research workflow through save and export", async ({ page }) => {
   await page.getByLabel("Option type", { exact: true }).selectOption("call");
   await page.getByLabel("Minimum strike").fill("100");
   await expect(page.locator("tbody tr").first()).toContainText("call");
+  await page
+    .getByRole("checkbox", { name: /^Compare / })
+    .first()
+    .check();
+  await page
+    .getByRole("button", { name: "Compare with European model" })
+    .click();
+  await expect(
+    page.getByRole("table", { name: "Backend European model comparison" }),
+  ).toBeVisible();
   await navigate(page, "Strategy builder");
   await page
     .getByRole("button", { name: "Analyze package", exact: true })
@@ -129,6 +139,35 @@ test("core research workflow through save and export", async ({ page }) => {
   await page.getByRole("link", { name: "Export JSON", exact: true }).click();
   expect((await download).suggestedFilename()).toBe("research.json");
   expect(errors).toEqual([]);
+});
+
+test("scanner uses existing liquidity filters and risk-gated ranking", async ({
+  page,
+}) => {
+  await login(page);
+  await navigate(page, "Strategy scanner");
+  await page
+    .getByRole("button", { name: "Scan snapshot", exact: true })
+    .click();
+  await expect(
+    page.getByText("Eligible contracts", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Load synthetic ranking example" })
+    .click();
+  await expect(page.getByLabel("Typed ranking request JSON")).not.toHaveValue(
+    "",
+  );
+  await page
+    .getByRole("button", { name: "Rank research candidates", exact: true })
+    .click();
+  await expect(page.getByLabel("Strategy ranking result")).toContainText(
+    "decision",
+    { timeout: 60000 },
+  );
+  await expect(page.getByLabel("Strategy ranking result")).toContainText(
+    "no execution authority",
+  );
 });
 
 test("navigation, themes, responsive layouts and measured rendering", async ({

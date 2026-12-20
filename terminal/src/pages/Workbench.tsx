@@ -38,6 +38,7 @@ const terminalStates = [
   "canceled",
   "timed_out",
   "interrupted",
+  "expired",
 ];
 export default function Workbench({ context }: { context: TerminalContext }) {
   const client = useQueryClient();
@@ -289,6 +290,11 @@ export default function Workbench({ context }: { context: TerminalContext }) {
             </>
           ) : tab === "Walk-forward" ? (
             <>
+              {context.dataset?.environment === "demo" && <button onClick={async () => {
+                try { const value = await api<{ walk_forward: unknown }>("/system/demo-templates");
+                  setWF(JSON.stringify(value.walk_forward, null, 2));
+                } catch (err) { setError(err instanceof Error ? err.message : "Template unavailable"); }
+              }}>Load synthetic validation example</button>}
               <p className="subtle">
                 Use a saved Phase 5 WalkForwardRequest. Training, validation and
                 out-of-sample labels remain chronological and purged.

@@ -4,6 +4,7 @@ import json
 import secrets
 import sqlite3
 import threading
+import time
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -25,6 +26,8 @@ class TerminalStore:
         self.path = directory / "terminal.sqlite3"
         self.market_path = directory / "research.duckdb"
         self.market_lock = threading.RLock()
+        self.maintenance_lock = threading.Lock()
+        self.next_maintenance = 0.0
         with self.connection() as db:
             db.executescript("""
                 PRAGMA journal_mode=WAL;
@@ -47,6 +50,8 @@ class TerminalStore:
                   UNIQUE(owner,idempotency));
                 CREATE TABLE IF NOT EXISTS artifacts(
                   id TEXT PRIMARY KEY, owner TEXT, content BLOB, mime TEXT, title TEXT);
+                CREATE TABLE IF NOT EXISTS job_retention(
+                  job_id TEXT PRIMARY KEY, expires_at TEXT, workspace_id TEXT);
                 CREATE TABLE IF NOT EXISTS audit(
                   id TEXT PRIMARY KEY, at TEXT, user_id TEXT, action TEXT,
                   resource TEXT, request_id TEXT, outcome TEXT);
@@ -89,6 +94,46 @@ class TerminalStore:
                     (auth_revision,),
                 )
 
+    def purge_expired(self, *, now=None, force=False):
+        """Logical deletion; private backups and filesystem erasure remain operator policy."""
+        if not force and time.monotonic() < self.next_maintenance:
+            return
+        with self.maintenance_lock:
+            if not force and time.monotonic() < self.next_maintenance:
+                return
+            now = now or utcnow()
+            with self.connection() as db:
+                db.execute("BEGIN IMMEDIATE")
+                expired = db.execute(
+                    "SELECT job_id,workspace_id FROM job_retention WHERE expires_at<=?",
+                    (now.isoformat(),),
+                ).fetchall()
+                for key, item in expired:
+                    db.execute("DELETE FROM workspace WHERE id=?", (item,))
+                    db.execute(
+                        "UPDATE jobs SET status='expired',request='{}',result=NULL,"
+                        "cancel_requested=1,error='Licensed snapshot retention expired' "
+                        "WHERE id=?",
+                        (key,),
+                    )
+                db.execute("DELETE FROM sessions WHERE expires_at<=?", (now.isoformat(),))
+            with self.market_lock:
+                market = MarketStore(self.market_path)
+                try:
+                    HistoricalCache(market).purge_expired(now)
+                finally:
+                    market.close()
+            self.next_maintenance = time.monotonic() + 30
+
+    def check_retained_item(self, key):
+        with self.connection() as db:
+            row = db.execute(
+                "SELECT expires_at FROM job_retention WHERE workspace_id=?", (key,)
+            ).fetchone()
+        if row and row[0] <= utcnow().isoformat():
+            raise KeyError("Snapshot retention expired")
+        return row is not None
+
     def audit(self, user_id, action, resource, request_id, outcome="ok"):
         with self.connection() as db:
             db.execute(
@@ -108,6 +153,12 @@ class TerminalStore:
             raise ValueError(
                 "Demo and observed research data must use separate server environments"
             )
+        with self.connection() as db:
+            old = db.execute(
+                "SELECT owner,shared,expires_at FROM datasets WHERE id=?", (dataset.dataset_id,)
+            ).fetchone()
+        if old and (old[:2] != (owner, int(shared)) or old[2] <= now.isoformat()):
+            raise ValueError("Dataset identity cannot change visibility or renew expired retention")
         with self.market_lock:
             market = MarketStore(self.market_path)
             try:
@@ -117,11 +168,6 @@ class TerminalStore:
             finally:
                 market.close()
         with self.connection() as db:
-            old = db.execute(
-                "SELECT owner,shared FROM datasets WHERE id=?", (dataset.dataset_id,)
-            ).fetchone()
-            if old and old != (owner, int(shared)):
-                raise ValueError("Dataset identity already belongs to another visibility scope")
             db.execute(
                 "INSERT OR IGNORE INTO datasets VALUES(?,?,?,?,?,?)",
                 (
@@ -155,7 +201,10 @@ class TerminalStore:
         with self.market_lock:
             market = MarketStore(self.market_path)
             try:
-                return HistoricalCache(market).get(key, now=utcnow())
+                data = HistoricalCache(market).get(key, now=utcnow())
+                if data is None:
+                    raise KeyError("Dataset retention expired")
+                return data
             finally:
                 market.close()
 
@@ -217,8 +266,20 @@ class TerminalStore:
                 "SELECT id,owner,kind,title,tags,archived,created_at FROM workspace "
                 "WHERE (owner=? OR ?='admin') AND (? IS NULL OR kind=?) "
                 "AND (instr(lower(title),lower(?))>0 OR instr(lower(tags),lower(?))>0) "
+                "AND id NOT IN (SELECT workspace_id FROM job_retention "
+                "WHERE expires_at<=? AND workspace_id IS NOT NULL) "
                 "ORDER BY created_at DESC LIMIT ? OFFSET ?",
-                (user["user_id"], user["role"], kind, kind, query, query, limit, offset),
+                (
+                    user["user_id"],
+                    user["role"],
+                    kind,
+                    kind,
+                    query,
+                    query,
+                    utcnow().isoformat(),
+                    limit,
+                    offset,
+                ),
             ).fetchall()
         result = []
         for r in rows:
@@ -234,6 +295,7 @@ class TerminalStore:
         return result
 
     def item(self, key, user):
+        self.check_retained_item(key)
         with self.connection() as db:
             row = db.execute(
                 "SELECT owner,payload,kind,title,tags,archived FROM workspace WHERE id=?", (key,)
@@ -276,9 +338,19 @@ class TerminalStore:
         with self.connection() as db:
             db.row_factory = sqlite3.Row
             row = db.execute("SELECT * FROM jobs WHERE id=?", (key,)).fetchone()
+            retention = db.execute(
+                "SELECT expires_at FROM job_retention WHERE job_id=?", (key,)
+            ).fetchone()
         if not row or not self.allowed(row["owner"], user):
             raise KeyError("Job unavailable")
         result = dict(row)
+        if retention and retention[0] <= utcnow().isoformat():
+            result.update(
+                status="expired",
+                request="{}",
+                result=None,
+                error="Licensed snapshot retention expired",
+            )
         result["request"] = json.loads(result["request"])
         result["result"] = json.loads(result["result"]) if result["result"] else None
         result.pop("request_hash")

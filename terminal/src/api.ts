@@ -83,6 +83,7 @@ export interface OptionRow {
   quality: string[];
   event_time: string | null;
   available_at: string | null;
+  analytics_time: string | null;
   source: string;
   nature: string[];
   quote: Record<string, unknown> | null;

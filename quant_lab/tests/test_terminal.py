@@ -45,11 +45,11 @@ def test_auth_cookie_csrf_origin_and_protected_routes(terminal):
     app, client = terminal
     response = client.get("/api/v1/auth/session")
     assert response.json()["data"]["role"] == "admin"
-    assert (
-        ADMIN not in response.text
-        and "httponly" in str(client.cookies).lower()
-        or ADMIN not in response.text
-    )
+    assert ADMIN not in response.text
+    login = client.post("/api/v1/auth/login", json={"token": ADMIN})
+    assert "httponly" in login.headers["set-cookie"].lower()
+    assert "samesite=strict" in login.headers["set-cookie"].lower()
+    client.headers["X-CSRF-Token"] = login.json()["data"]["csrf"]
     assert (
         client.post(
             "/api/v1/research",
@@ -247,8 +247,11 @@ def test_market_indicators_respect_correction_availability_and_bucket_times(bund
     correction = prior.model_copy(
         update={
             "available_at": later.event_time,
-            "values": {**prior.values, "close": prior.values["close"] * 1.01,
-                       "high": prior.values["high"] * 1.02},
+            "values": {
+                **prior.values,
+                "close": prior.values["close"] * 1.01,
+                "high": prior.values["high"] * 1.02,
+            },
         }
     )
     revised = HistoricalDataset.model_validate(
@@ -333,3 +336,119 @@ def test_real_background_backtest_and_sandboxed_report_generation(terminal):
     artifact = client.get("/api/v1/reports/artifacts/" + output["result"]["artifact_id"])
     assert artifact.status_code == 200 and len(artifact.content) > 10000
     assert "sandbox" in artifact.headers["content-security-policy"]
+
+
+def test_contract_comparison_preserves_model_assumptions_and_missing_values(terminal, bundle):
+    from quant_lab.models.pricing.european import ModelInputs, price
+
+    _, client = terminal
+    data, spec, _ = bundle
+    at = spec.timestamps[-1].isoformat()
+    params = {
+        "underlying": "DEMO",
+        "as_of": at,
+        "max_premium": 10,
+        "moneyness": "ATM",
+        "right": "call",
+    }
+    rows = client.get("/api/v1/options/" + data.dataset_id, params=params).json()["data"]["items"]
+    assert rows and all(r["midpoint"] <= 10 and r["moneyness"] == "ATM" for r in rows)
+    response = client.post(
+        "/api/v1/options/" + data.dataset_id + "/compare",
+        json={
+            "underlying": "DEMO",
+            "as_of": at,
+            "symbols": [rows[0]["symbol"]],
+            "risk_free_rate": 0.04,
+            "dividend_yield": 0,
+            "volatility": 0.3,
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()["data"]["items"][0]
+    expected = price(ModelInputs.model_validate(result["inputs"]))
+    assert result["theoretical_price"] == expected.theoretical_value
+    assert result["midpoint_minus_model"] == pytest.approx(
+        rows[0]["midpoint"] - expected.theoretical_value
+    )
+    assert result["multiplier"] == rows[0]["multiplier"]
+    assert result["volatility_source"] == "explicit_research_assumption"
+
+
+def test_ranking_snapshot_retention_export_and_expiry(terminal):
+    from datetime import timedelta
+
+    from quant_lab.terminal.storage import utcnow
+
+    app, client = terminal
+    template = client.get("/api/v1/system/demo-templates").json()["data"]["ranking"]
+    body = {"operation": "ranking", "request": template}
+    assert (
+        client.post(
+            "/api/v1/jobs", json=body, headers={"Idempotency-Key": "ranking-retention-test"}
+        ).status_code
+        == 422
+    )
+    body["retention_hours"] = 1
+    created = client.post(
+        "/api/v1/jobs", json=body, headers={"Idempotency-Key": "ranking-retention-test"}
+    )
+    assert created.status_code == 202, created.text
+    key = created.json()["data"]["id"]
+    assert app.state.runner.run_one()
+    done = client.get("/api/v1/jobs/" + key).json()["data"]
+    assert done["status"] == "succeeded", done["error"]
+    assert all(not c["execution_eligible"] for c in done["result"]["ranked"])
+    with app.state.store.connection() as db:
+        item = db.execute(
+            "SELECT workspace_id FROM job_retention WHERE job_id=?", (key,)
+        ).fetchone()[0]
+    assert client.get("/api/v1/research/" + item + "/export").status_code == 403
+    with app.state.store.connection() as db:
+        db.execute(
+            "UPDATE job_retention SET expires_at=? WHERE job_id=?",
+            ((utcnow() - timedelta(seconds=1)).isoformat(), key),
+        )
+    assert client.get("/api/v1/research/" + item).status_code == 404
+    expired = client.get("/api/v1/jobs/" + key).json()["data"]
+    assert expired["result"] is None and expired["request"] == {} and expired["status"] == "expired"
+    app.state.store.purge_expired(force=True)
+    with app.state.store.connection() as db:
+        assert db.execute("SELECT request,result FROM jobs WHERE id=?", (key,)).fetchone() == (
+            "{}",
+            None,
+        )
+        assert not db.execute("SELECT id FROM workspace WHERE id=?", (item,)).fetchone()
+
+
+def test_cancel_wins_before_completed_result_publication_and_workloads_are_bounded(terminal):
+    app, client = terminal
+    wire = {
+        "operation": "monte_carlo",
+        "observations": [-0.01, 0.01, 0.02],
+        "config": {
+            "seed": 42,
+            "simulations": 100000,
+            "horizon": 10000,
+            "block_size": 1,
+            "starting_capital": 100000,
+            "capital_floor": 90000,
+        },
+    }
+    assert (
+        client.post(
+            "/api/v1/jobs", json=wire, headers={"Idempotency-Key": "bounded-simulation"}
+        ).status_code
+        == 422
+    )
+    wire["config"].update(simulations=10, horizon=10)
+    job = client.post(
+        "/api/v1/jobs", json=wire, headers={"Idempotency-Key": "cancel-at-publication"}
+    ).json()["data"]
+    with app.state.store.connection() as db:
+        db.execute("UPDATE jobs SET status='running',cancel_requested=1 WHERE id=?", (job["id"],))
+    assert not app.state.runner._finish(
+        job["id"], "succeeded", {"value": 1}, None, owner="admin", operation="monte_carlo"
+    )
+    result = client.get("/api/v1/jobs/" + job["id"]).json()["data"]
+    assert result["status"] == "canceled" and result["result"] is None

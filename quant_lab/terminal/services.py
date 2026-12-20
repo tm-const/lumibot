@@ -320,6 +320,73 @@ def option_rows(data, root, as_of):
     return chain, result
 
 
+def compare_contracts(data, request):
+    chain, rows = option_rows(data, request.underlying, request.as_of)
+    by_symbol = {r["symbol"]: r for r in rows}
+    if len(set(request.symbols)) != len(request.symbols) or set(request.symbols) - by_symbol.keys():
+        raise ValueError("Select distinct contracts from the retained as-of chain")
+    contracts = {i.symbol: i for i in data.instruments if i.contract}
+    observations = {o.contract.symbol: o for o in chain.observations}
+    output = []
+    for symbol in request.symbols:
+        row, observation = by_symbol[symbol], observations[symbol]
+        value, inputs = None, None
+        warnings = list(row["quality"])
+        iv = (
+            request.volatility if request.volatility is not None else observation.implied_volatility
+        )
+        iv_time = request.as_of if request.volatility is not None else observation.analytics_time
+        spot = chain.underlying_price
+        if (
+            spot is None
+            or spot.provenance.event_time is None
+            or (request.as_of - spot.provenance.event_time).total_seconds() > 120
+        ):
+            warnings.append("missing_or_stale_underlying")
+        elif iv is None or iv_time is None or (request.as_of - iv_time).total_seconds() > 120:
+            warnings.append("missing_or_stale_volatility; supply an explicit research assumption")
+        else:
+            inputs = ModelInputs(
+                spot=spot.price,
+                strike=row["strike"],
+                right=row["right"],
+                observed_at=request.as_of,
+                expires_at=contracts[symbol].expires_at,
+                volatility=iv,
+                risk_free_rate=request.risk_free_rate,
+                dividend_yield=request.dividend_yield,
+            )
+            model = price(inputs)
+            value = model.theoretical_value
+            warnings.extend(model.warnings)
+        output.append(
+            {
+                "symbol": symbol,
+                "observed_midpoint": row["midpoint"],
+                "theoretical_price": value,
+                "midpoint_minus_model": row["midpoint"] - value
+                if row["midpoint"] is not None and value is not None
+                else None,
+                "inputs": inputs.model_dump(mode="json") if inputs else None,
+                "volatility_source": "explicit_research_assumption"
+                if request.volatility is not None
+                else "dated_chain_analytics",
+                "volatility_at": serialize_time(iv_time) if iv_time else None,
+                "quote_at": row["event_time"],
+                "source": row["source"],
+                "multiplier": row["multiplier"],
+                "warnings": warnings,
+            }
+        )
+    return {
+        "items": output,
+        "as_of": serialize_time(request.as_of),
+        "dataset_id": data.dataset_id,
+        "units": "per share",
+        "interpretation": "European BSM residual; no arbitrage or executable-price claim",
+    }
+
+
 def build_strategy(data, request: BuildRequest):
     from quant_lab.data.scanner import ScanFilters
 

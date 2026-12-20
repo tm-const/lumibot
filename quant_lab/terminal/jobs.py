@@ -6,6 +6,7 @@ import re
 import socket
 import threading
 import time
+from datetime import timedelta
 from uuid import uuid4
 
 from fastapi import HTTPException, Request
@@ -135,6 +136,7 @@ class JobRunner:
     def _loop(self):
         while not self.stop.is_set():
             try:
+                self.store.purge_expired()
                 if not self.run_one():
                     self.stop.wait(0.1)
             except Exception:
@@ -216,19 +218,18 @@ class JobRunner:
                 self._finish(key, status, None, "Research job stopped without publishing a result")
             elif message and message["ok"]:
                 result = message["result"]
+                artifact = None
                 if message.get("artifact"):
                     artifact = self.store.add_artifact(
                         owner, message["artifact"], "text/html", "QuantStats Lumi report"
                     )
                     result["artifact_id"] = artifact
-                self._finish(key, "succeeded", result, None)
-                self.store.save_item(
-                    user,
-                    "research" if job.operation == "backtest" else "experiment",
-                    job.operation + " — " + key[:8],
-                    ("job", job.operation),
-                    result,
+                published = self._finish(
+                    key, "succeeded", result, None, owner=owner, operation=job.operation
                 )
+                if artifact and not published:
+                    with self.store.connection() as db:
+                        db.execute("DELETE FROM artifacts WHERE id=?", (artifact,))
             else:
                 self._finish(
                     key,
@@ -247,8 +248,38 @@ class JobRunner:
             self.process = None
         return True
 
-    def _finish(self, key, status, result, error):
+    def _finish(self, key, status, result, error, *, owner=None, operation=None):
         with self.store.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            current = db.execute(
+                "SELECT cancel_requested,status FROM jobs WHERE id=?", (key,)
+            ).fetchone()
+            retention = db.execute(
+                "SELECT expires_at FROM job_retention WHERE job_id=?", (key,)
+            ).fetchone()
+            if current is None:
+                return False
+            if retention and retention[0] <= utcnow().isoformat():
+                status, result, error = "expired", None, "Licensed snapshot retention expired"
+                db.execute("UPDATE jobs SET request='{}' WHERE id=?", (key,))
+            elif current[0] or current[1] in {"canceling", "canceled"}:
+                status, result, error = "canceled", None, "Job canceled without publishing a result"
+            if status == "succeeded":
+                item = uuid4().hex
+                db.execute(
+                    "INSERT INTO workspace VALUES(?,?,?,?,?,?,?,?)",
+                    (
+                        item,
+                        owner,
+                        "research" if operation == "backtest" else "experiment",
+                        operation + " — " + key[:8],
+                        canonical(["job", operation]),
+                        0,
+                        canonical(result),
+                        utcnow().isoformat(),
+                    ),
+                )
+                db.execute("UPDATE job_retention SET workspace_id=? WHERE job_id=?", (item, key))
             db.execute(
                 "UPDATE jobs SET status=?,progress=?,result=?,error=?,finished_at=? WHERE id=?",
                 (
@@ -260,12 +291,22 @@ class JobRunner:
                     key,
                 ),
             )
+        return status == "succeeded"
 
 
 def create_job(store, config, user, body, idempotency):
     if not idempotency or not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", idempotency):
         raise HTTPException(422, "An explicit 8–80 character idempotency key is required")
     body = ADAPTER.validate_python(body.model_dump(mode="json"))
+    if (
+        isinstance(body, MonteCarloJob)
+        and body.config.simulations * body.config.horizon > 2_000_000
+    ):
+        raise HTTPException(422, "Simulation paths exceed the local resource envelope")
+    if isinstance(body, RankJob) and (
+        len(body.request.candidates) > 100 or len(body.request.markets) > 100
+    ):
+        raise HTTPException(422, "Ranking exceeds the bounded research envelope")
     if isinstance(body, BacktestJob):
         data = store.dataset(body.dataset_id, user)
         if (
@@ -319,6 +360,14 @@ def create_job(store, config, user, body, idempotency):
                     utcnow().isoformat(),
                 ),
             )
+            if isinstance(body, RankJob):
+                db.execute(
+                    "INSERT INTO job_retention VALUES(?,?,NULL)",
+                    (
+                        key,
+                        (utcnow() + timedelta(hours=body.retention_hours)).isoformat(),
+                    ),
+                )
     return store.job(key, user)
 
 
@@ -381,17 +430,12 @@ def install_job_routes(app, envelope):
         user = authorize(request, write=True)
         current = app.state.store.job(job_id, user)
         with app.state.store.connection() as db:
-            if current["status"] == "queued":
+            if current["status"] in {"queued", "running", "canceling"}:
                 db.execute(
-                    "UPDATE jobs SET "
-                    "status='canceled',cancel_requested=1,finished_at=? "
-                    "WHERE id=? AND status='queued'",
+                    "UPDATE jobs SET status=CASE WHEN status='queued' THEN 'canceled' "
+                    "ELSE 'canceling' END,cancel_requested=1,"
+                    "finished_at=CASE WHEN status='queued' THEN ? ELSE finished_at END "
+                    "WHERE id=? AND status IN ('queued','running','canceling')",
                     (utcnow().isoformat(), job_id),
-                )
-            elif current["status"] == "running":
-                db.execute(
-                    "UPDATE jobs SET status='canceling',cancel_requested=1 WHERE id=? "
-                    "AND status='running'",
-                    (job_id,),
                 )
         return envelope(request, app.state.store.job(job_id, user))

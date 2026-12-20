@@ -78,6 +78,15 @@ class ScenarioRequest(Record):
     fee_per_contract: float = Field(ge=0, le=100)
 
 
+class ContractComparison(Record):
+    underlying: str = Field(min_length=1, max_length=32)
+    as_of: AwareDatetime
+    symbols: tuple[str, ...] = Field(min_length=1, max_length=6)
+    risk_free_rate: float = Field(ge=-1, le=1)
+    dividend_yield: float = Field(ge=-1, le=1)
+    volatility: float | None = Field(default=None, gt=0, le=5)
+
+
 class RegimeRequest(Record):
     dataset_id: Identifier
     symbol: str = Field(min_length=1, max_length=32)
@@ -122,6 +131,8 @@ class ReportJob(Record):
 class RankJob(Record):
     operation: Literal["ranking"]
     request: RankingRequest
+    # Candidate proposals embed quote snapshots; never persist them indefinitely.
+    retention_hours: float = Field(gt=0, le=168)
 
 
 JobRequest = Annotated[
