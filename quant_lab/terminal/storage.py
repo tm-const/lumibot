@@ -30,6 +30,7 @@ class TerminalStore:
                 PRAGMA journal_mode=WAL;
                 CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY);
                 INSERT OR IGNORE INTO schema_version VALUES(1);
+                CREATE TABLE IF NOT EXISTS server_metadata(name TEXT PRIMARY KEY, value TEXT);
                 CREATE TABLE IF NOT EXISTS sessions(
                   digest TEXT PRIMARY KEY, user_id TEXT, role TEXT, csrf TEXT, expires_at TEXT);
                 CREATE TABLE IF NOT EXISTS datasets(
@@ -65,6 +66,28 @@ class TerminalStore:
             raise
         finally:
             db.close()
+
+    def bind(self, environment, auth_revision):
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT value FROM server_metadata WHERE name='environment'"
+            ).fetchone()
+            existing = {r[0] for r in db.execute("SELECT DISTINCT environment FROM datasets")}
+            if (row and row[0] != environment) or existing - {environment}:
+                raise ValueError("State directory is bound to another research environment")
+            db.execute(
+                "INSERT OR IGNORE INTO server_metadata VALUES('environment',?)", (environment,)
+            )
+            auth = db.execute(
+                "SELECT value FROM server_metadata WHERE name='auth_revision'"
+            ).fetchone()
+            if not auth or auth[0] != auth_revision:
+                db.execute("DELETE FROM sessions")
+                db.execute(
+                    "INSERT OR REPLACE INTO server_metadata VALUES('auth_revision',?)",
+                    (auth_revision,),
+                )
 
     def audit(self, user_id, action, resource, request_id, outcome="ok"):
         with self.connection() as db:

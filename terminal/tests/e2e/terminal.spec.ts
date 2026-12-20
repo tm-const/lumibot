@@ -1,0 +1,242 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+const screenshots = resolve("../artifacts/phase6/screenshots");
+async function login(page: Page) {
+  await page.route("**/*", (route) => {
+    const url = route.request().url();
+    if (
+      url.startsWith(
+        process.env.QUANT_TERMINAL_TEST_URL ?? "http://127.0.0.1:8766",
+      ) ||
+      url.startsWith("blob:") ||
+      url.startsWith("data:")
+    )
+      return route.continue();
+    return route.abort();
+  });
+  await page.goto("/");
+  await page
+    .getByLabel("Local access token")
+    .fill(process.env.QUANT_TERMINAL_TEST_TOKEN!);
+  await page
+    .getByRole("button", { name: "Open terminal", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Overview", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Portfolio equity", exact: true }),
+  ).toBeVisible();
+}
+async function navigate(page: Page, label: string) {
+  const link = page.getByRole("link", { name: label, exact: true });
+  if (!(await link.isVisible()))
+    await page.getByRole("button", { name: "Toggle navigation" }).click();
+  await link.click();
+}
+
+test("core research workflow through save and export", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await login(page);
+  const resultId = await page.getByLabel("Portfolio result").inputValue();
+  const source = (
+    await (await page.request.get("/api/v1/portfolio/" + resultId)).json()
+  ).data;
+  const equity = page
+    .getByRole("figure", { name: "Portfolio equity curve" })
+    .locator(".js-plotly-plot");
+  await expect
+    .poll(() =>
+      equity.evaluate(
+        (element) =>
+          (element as HTMLElement & { data?: Array<{ y: number[] }> }).data?.[0]
+            .y,
+      ),
+    )
+    .toEqual(source.equity.map((p: { equity: number }) => p.equity));
+  await expect(
+    page
+      .getByText(
+        "$" +
+          source.nav.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }),
+        { exact: true },
+      )
+      .first(),
+  ).toBeVisible();
+  await navigate(page, "Markets");
+  await expect(
+    page.getByRole("heading", { name: "DEMO · OHLCV" }),
+  ).toBeVisible();
+  await page.getByLabel("Symbol search").fill("DEMO");
+  await page.getByLabel("Symbol search").press("Enter");
+  await expect(
+    page.getByRole("figure", { name: "Historical candlestick chart" }),
+  ).toBeVisible();
+  await navigate(page, "Options chain");
+  await expect(page.getByRole("table")).toBeVisible();
+  await page.getByLabel("Option type", { exact: true }).selectOption("call");
+  await page.getByLabel("Minimum strike").fill("100");
+  await expect(page.locator("tbody tr").first()).toContainText("call");
+  await navigate(page, "Strategy builder");
+  await page
+    .getByRole("button", { name: "Analyze package", exact: true })
+    .click();
+  await expect(
+    page.getByRole("figure", { name: "Same-expiry package payoff" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Run scenario", exact: true }).click();
+  await expect(
+    page.getByRole("figure", { name: "Price versus volatility P&L heatmap" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Save configuration", exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Draft strategy configuration saved" }),
+  ).toBeVisible();
+  await navigate(page, "Backtesting");
+  await expect(
+    page.getByLabel("Experiment JSON · sizing, entries, exits and assumptions"),
+  ).not.toHaveValue("");
+  await page.getByRole("button", { name: "Run backtest", exact: true }).click();
+  await expect(
+    page.getByRole("figure", { name: "Backtest equity result" }),
+  ).toBeVisible({ timeout: 60000 });
+  await page.getByLabel("Experiment name").fill("Browser research acceptance");
+  await page
+    .getByRole("button", { name: "Save experiment", exact: true })
+    .click();
+  await navigate(page, "Risk management");
+  await expect(
+    page.getByRole("heading", { name: "Risk events and rejection reasons" }),
+  ).toBeVisible();
+  await navigate(page, "Research library");
+  await page
+    .getByLabel("Search title or tags")
+    .fill("Browser research acceptance");
+  await page
+    .getByRole("button", { name: /Browser research acceptance/ })
+    .click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Export JSON", exact: true }).click();
+  expect((await download).suggestedFilename()).toBe("research.json");
+  expect(errors).toEqual([]);
+});
+
+test("navigation, themes, responsive layouts and measured rendering", async ({
+  page,
+}) => {
+  await mkdir(screenshots, { recursive: true });
+  const start = performance.now();
+  await login(page);
+  await page
+    .getByLabel("Portfolio result")
+    .selectOption({ label: "Daily portfolio research — results" });
+  await page.locator(".js-plotly-plot").first().waitFor();
+  const ready = performance.now() - start;
+  await page.screenshot({
+    path: resolve(screenshots, "overview-dark.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.waitForTimeout(300);
+  await page.screenshot({
+    path: resolve(screenshots, "overview-light.png"),
+    fullPage: true,
+  });
+  for (const label of [
+    "Markets",
+    "Options chain",
+    "Volatility",
+    "Strategy builder",
+    "Strategy scanner",
+    "Market regimes",
+    "Backtesting",
+    "Portfolio",
+    "Risk management",
+    "AI research",
+    "Research library",
+    "Data providers",
+    "System health",
+    "Settings",
+  ]) {
+    await navigate(page, label);
+    await expect(
+      page.getByRole("heading", { name: label, exact: true }),
+    ).toBeVisible();
+  }
+  await navigate(page, "Overview");
+  await page.getByRole("button", { name: "Switch to dark theme" }).click();
+  await page.setViewportSize({ width: 834, height: 1112 });
+  await page.waitForTimeout(300);
+  await page.screenshot({
+    path: resolve(screenshots, "overview-tablet.png"),
+    fullPage: false,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  await page.screenshot({
+    path: resolve(screenshots, "overview-mobile.png"),
+    fullPage: false,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await navigate(page, "Options chain");
+  await expect(page.getByRole("table")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await writeFile(
+    resolve("../artifacts/phase6/browser-performance.json"),
+    JSON.stringify(
+      {
+        dashboard_ready_including_login_ms: ready,
+        viewport: "1440x1000",
+        browser: await page.context().browser()?.version(),
+        note: "Local synthetic fixture; actual browser timing, not a service-level guarantee",
+      },
+      null,
+      2,
+    ),
+  );
+});
+
+test("accessibility, no auth material in browser storage, and server-side execution denial", async ({
+  page,
+}) => {
+  await login(page);
+  const violations = (
+    await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze()
+  ).violations;
+  expect(
+    violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
+  ).toEqual([]);
+  const storage = await page.evaluate(() => JSON.stringify(localStorage));
+  expect(storage).not.toContain(process.env.QUANT_TERMINAL_TEST_TOKEN!);
+  const session = await page.request.get("/api/v1/auth/session");
+  const csrf = (await session.json()).data.csrf;
+  const denied = await page.request.post("/api/v1/execution/live", {
+    data: { enabled: true },
+    headers: {
+      Origin: process.env.QUANT_TERMINAL_TEST_URL!,
+      "X-CSRF-Token": csrf,
+    },
+  });
+  expect(denied.status()).toBe(403);
+});

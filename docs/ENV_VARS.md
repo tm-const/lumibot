@@ -580,3 +580,12 @@ offline_simulation and paper_execution), ENABLE_PAPER_ORDER_SUBMISSION
 (default false) and DRY_RUN (default true). Execution-mode flags must be
 consistent, but submission remains unconditionally disabled in this release.
 Offline mode prevents provider clients. These controls apply only to quant_lab.
+# Quant platform research terminal
+
+The separate Phase 6 CLI accepts `QUANT_TERMINAL_ADMIN_TOKEN` (or a no-echo
+interactive prompt), optional distinct `QUANT_TERMINAL_RESEARCHER_TOKEN` and
+`QUANT_TERMINAL_VIEWER_TOKEN`, `QUANT_TERMINAL_ORIGIN` (exact browser origin,
+default loopback and CLI port), and `QUANT_TERMINAL_SECURE_COOKIE` (false for
+loopback HTTP; required true for nonlocal HTTPS). Tokens require 32 characters
+and stay in the server process environment. No implicit dotenv loading occurs.
+See [terminal development](phase-6/development.md) for commands.

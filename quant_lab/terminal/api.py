@@ -99,6 +99,17 @@ CAPABILITIES = [
 def create_app(config: TerminalConfig):
     # Explicit factory owns I/O. Importing the module never opens databases/clients.
     store = TerminalStore(config.state_dir)
+    from quant_lab.execution.domain import fingerprint
+
+    store.bind(
+        config.environment,
+        fingerprint(
+            [
+                secret.get_secret_value() if secret else None
+                for secret in (config.admin_token, config.researcher_token, config.viewer_token)
+            ]
+        ),
+    )
     if config.environment == "demo":
         seed_demo(store)
 
@@ -153,6 +164,14 @@ def create_app(config: TerminalConfig):
                     "request_id": request.state.request_id,
                 },
                 status_code=exc.status_code,
+            )
+        except Exception:
+            response = JSONResponse(
+                {
+                    "error": {"code": 500, "message": "Research service failed"},
+                    "request_id": request.state.request_id,
+                },
+                status_code=500,
             )
         elapsed = (time.perf_counter() - started) * 1000
         latencies.append(elapsed)
@@ -561,6 +580,20 @@ def create_app(config: TerminalConfig):
     @app.post("/api/v1/research", response_model=Envelope)
     def save(body: WorkspaceInput, request: Request):
         user = authorize(request, write=True)
+        from quant_lab.backtests.storage import _check
+
+        _check(body.payload)
+
+        def raw_history(value):
+            if isinstance(value, dict):
+                return any(
+                    key in {"quote", "quotes", "observations", "events"} or raw_history(item)
+                    for key, item in value.items()
+                )
+            return isinstance(value, list) and any(raw_history(item) for item in value)
+
+        if raw_history(body.payload):
+            raise HTTPException(422, "Store raw history through the licensed dataset importer")
         if len(json.dumps(body.payload)) > 1_000_000:
             raise HTTPException(413, "Saved item is too large")
         key = store.save_item(user, body.kind, body.title, body.tags, body.payload)
@@ -605,6 +638,9 @@ def create_app(config: TerminalConfig):
             result = BacktestResult.model_validate(item["payload"])
             if result.data_export_policy == "local_only":
                 raise HTTPException(403, "Dataset export permission is absent")
+        from quant_lab.backtests.storage import _check
+
+        _check(item["payload"])
         if format == "json":
             return Response(
                 json.dumps(item, indent=2),
@@ -639,6 +675,12 @@ def create_app(config: TerminalConfig):
         assets = config.frontend_dir / "assets"
         if assets.is_dir():
             app.mount("/assets", StaticFiles(directory=assets), name="assets")
+
+        @app.get("/third-party-notices.txt", include_in_schema=False)
+        def notices():
+            return FileResponse(
+                config.frontend_dir / "third-party-notices.txt", media_type="text/plain"
+            )
 
         @app.get("/{path:path}", include_in_schema=False)
         def frontend(path: str):

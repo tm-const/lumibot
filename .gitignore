@@ -150,3 +150,9 @@ docs/research/**/*_settings.json
 docs/research/**/*_tearsheet_metrics.json
 docs/research/**/*_indicators.json
 artifacts/agent_evals/
+
+# Quant research terminal local builds and browser evidence
+/terminal/node_modules/
+/terminal/dist/
+/terminal/test-results/
+/terminal/playwright-report/

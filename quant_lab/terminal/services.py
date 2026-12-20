@@ -173,17 +173,23 @@ def market_view(data, symbol, as_of, *, interval=86400, maximum_points=600):
     candles = []
     indicators = []
     if len(frame):
-        closes = frame["close"]
-        sma = closes.rolling(20, min_periods=20).mean()
-        std = closes.rolling(20, min_periods=20).std(ddof=0)
-        macd = (
-            closes.ewm(span=12, adjust=False, min_periods=26).mean()
-            - closes.ewm(span=26, adjust=False, min_periods=26).mean()
-        )
-        signal = macd.ewm(span=9, adjust=False, min_periods=9).mean()
-        for n, row in frame.iterrows():
-            at = row["at"]
-            regime = classify(data.view(at), symbol, RegimeConfig(bar_interval_seconds=interval))
+        stride = max(1, int(np.ceil(len(frame) / maximum_points)))
+        for start in range(0, len(frame), stride):
+            block = frame.iloc[start : start + stride]
+            at = block.iloc[-1]["at"]
+            # Reconstruct knowledge at the indicator timestamp. A correction received
+            # later may change today's candles but must not rewrite an earlier signal.
+            point_view = data.view(at)
+            known = point_view.series("bar", symbol, bar_interval_seconds=interval)
+            closes = pd.Series([e.values["close"] for e in known], dtype=float)
+            sma = closes.rolling(20, min_periods=20).mean()
+            std = closes.rolling(20, min_periods=20).std(ddof=0)
+            macd = (
+                closes.ewm(span=12, adjust=False, min_periods=26).mean()
+                - closes.ewm(span=26, adjust=False, min_periods=26).mean()
+            )
+            signal = macd.ewm(span=9, adjust=False, min_periods=9).mean()
+            regime = classify(point_view, symbol, RegimeConfig(bar_interval_seconds=interval))
 
             def finite(x):
                 return float(x) if pd.notna(x) and np.isfinite(x) else None
@@ -191,17 +197,18 @@ def market_view(data, symbol, as_of, *, interval=86400, maximum_points=600):
             indicators.append(
                 {
                     "at": serialize_time(at),
-                    "sma_20": finite(sma.iloc[n]),
-                    "bollinger_upper": finite(sma.iloc[n] + 2 * std.iloc[n]),
-                    "bollinger_lower": finite(sma.iloc[n] - 2 * std.iloc[n]),
-                    "macd": finite(macd.iloc[n]),
-                    "macd_signal": finite(signal.iloc[n]),
+                    "sma_20": finite(sma.iloc[-1]) if len(sma) else None,
+                    "bollinger_upper": finite(sma.iloc[-1] + 2 * std.iloc[-1])
+                    if len(sma)
+                    else None,
+                    "bollinger_lower": finite(sma.iloc[-1] - 2 * std.iloc[-1])
+                    if len(sma)
+                    else None,
+                    "macd": finite(macd.iloc[-1]) if len(macd) else None,
+                    "macd_signal": finite(signal.iloc[-1]) if len(signal) else None,
                     **regime.indicators,
                 }
             )
-        stride = max(1, int(np.ceil(len(frame) / maximum_points)))
-        for start in range(0, len(frame), stride):
-            block = frame.iloc[start : start + stride]
             candles.append(
                 {
                     "at": serialize_time(block.iloc[-1]["at"]),
@@ -212,7 +219,6 @@ def market_view(data, symbol, as_of, *, interval=86400, maximum_points=600):
                     "volume": float(block["volume"].sum()),
                 }
             )
-        indicators = indicators[::stride]
     return {
         "symbol": symbol,
         "candles": candles,
@@ -458,6 +464,7 @@ def overview(result: BacktestResult):
         "greeks_by_underlying": latest["greeks_by_underlying"],
         "exposures": latest,
         "equity": [p.model_dump(mode="json") for p in result.equity],
+        "drawdown": [{"at": e["at"], "drawdown": e["drawdown"]} for e in result.exposure_history],
         "positions": [p.model_dump(mode="json") for p in result.open_lots],
         "trades": [t.model_dump(mode="json") for t in result.trades],
         "risk_rejections": [j for j in result.journal if j["kind"] == "risk_rejection"],

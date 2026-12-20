@@ -232,3 +232,104 @@ def test_quantstats_lumi_matches_its_source_and_keeps_short_sample_null():
     )
     assert payload["metrics"]["qs_daily_cagr"] == pytest.approx(qs.stats.cagr(returns, periods=252))
     assert payload["benchmark"] is None
+
+
+def test_market_indicators_respect_correction_availability_and_bucket_times(bundle):
+    from quant_lab.data.processing.history import HistoricalDataset
+    from quant_lab.terminal.services import market_view
+
+    data, _, _ = bundle
+    bars = sorted(
+        (e for e in data.events if e.kind == "bar" and e.symbol == "DEMO"),
+        key=lambda e: e.event_time,
+    )
+    prior, later = bars[20], bars[-1]
+    correction = prior.model_copy(
+        update={
+            "available_at": later.event_time,
+            "values": {**prior.values, "close": prior.values["close"] * 1.01,
+                       "high": prior.values["high"] * 1.02},
+        }
+    )
+    revised = HistoricalDataset.model_validate(
+        {**data.model_dump(), "events": (*data.events, correction)}
+    )
+    original = market_view(data, "DEMO", data.created_at, maximum_points=10)
+    changed = market_view(revised, "DEMO", data.created_at, maximum_points=10)
+    assert [p["at"] for p in changed["candles"]] == [p["at"] for p in changed["indicators"]]
+    assert original["indicators"][:-1] == changed["indicators"][:-1]
+    assert original["candles"] != changed["candles"]
+
+
+def test_state_binding_rotation_and_raw_export_boundaries(terminal):
+    app, client = terminal
+    with pytest.raises(ValueError, match="another research environment"):
+        app.state.store.bind("research", "different-auth")
+    for payload in (
+        {"api_key": "synthetic-private-input"},
+        {"quote": {"bid": 10}},
+        {"events": [{"close": 100}]},
+    ):
+        response = client.post(
+            "/api/v1/research", json={"kind": "note", "title": "blocked", "payload": payload}
+        )
+        assert response.status_code == 422
+        assert "synthetic-private-input" not in response.text
+    cookie, csrf = app.state.store.create_session("admin", "admin", 60)
+    assert app.state.store.session(cookie)
+    app.state.store.bind("demo", "changed-token-revision")
+    assert app.state.store.session(cookie) is None
+
+
+def test_body_limits_sort_validation_and_request_errors(terminal, bundle):
+    app, client = terminal
+    data, spec, _ = bundle
+    response = client.get(
+        "/api/v1/options/" + data.dataset_id,
+        params={
+            "underlying": "DEMO",
+            "as_of": spec.timestamps[-1].isoformat(),
+            "sort": "arbitrary_sql",
+        },
+    )
+    assert response.status_code == 422
+    invalid = client.get(
+        "/api/v1/market/" + data.dataset_id + "/bars",
+        params={"symbol": "DEMO", "as_of": "2026-12-18T15:00:00"},
+    )
+    assert invalid.status_code == 422
+
+
+def test_real_background_backtest_and_sandboxed_report_generation(terminal):
+    from quant_lab.terminal.services import daily_demo_bundle
+
+    app, client = terminal
+    data, spec, expected = daily_demo_bundle()
+    created = client.post(
+        "/api/v1/jobs",
+        json={
+            "operation": "backtest",
+            "dataset_id": data.dataset_id,
+            "experiment": spec.model_dump(mode="json"),
+        },
+        headers={"Idempotency-Key": "process-integration-backtest"},
+    )
+    assert created.status_code == 202, created.text
+    key = created.json()["data"]["id"]
+    assert app.state.runner.run_one()
+    completed = client.get("/api/v1/jobs/" + key).json()["data"]
+    assert completed["status"] == "succeeded", completed["error"]
+    assert completed["result"]["performance"] == expected.performance
+    report = client.post(
+        "/api/v1/jobs",
+        json={"operation": "report", "backtest_job_id": key},
+        headers={"Idempotency-Key": "process-integration-report"},
+    )
+    report_id = report.json()["data"]["id"]
+    assert app.state.runner.run_one()
+    output = client.get("/api/v1/jobs/" + report_id).json()["data"]
+    assert output["status"] == "succeeded", output["error"]
+    assert output["result"]["status"] == "available"
+    artifact = client.get("/api/v1/reports/artifacts/" + output["result"]["artifact_id"])
+    assert artifact.status_code == 200 and len(artifact.content) > 10000
+    assert "sandbox" in artifact.headers["content-security-policy"]

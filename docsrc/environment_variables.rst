@@ -1601,3 +1601,26 @@ offline_simulation and paper_execution), ENABLE_PAPER_ORDER_SUBMISSION
 (default false) and DRY_RUN (default true). Execution-mode flags must be
 consistent, but submission remains unconditionally disabled in this release.
 Offline mode prevents provider clients. These controls apply only to quant_lab.
+
+Quant Lab Phase 6 terminal
+-------------------------
+
+``QUANT_TERMINAL_ADMIN_TOKEN``
+   Server-only access token, at least 32 characters. If absent, the local CLI
+   prompts without echo. Never pass tokens in URLs, frontend files or arguments.
+
+``QUANT_TERMINAL_RESEARCHER_TOKEN`` and ``QUANT_TERMINAL_VIEWER_TOKEN``
+   Optional distinct server-only tokens enabling the named role. Ownership is
+   role-scoped in this single-host research terminal; enterprise user identity
+   and public multi-tenancy are not implemented.
+
+``QUANT_TERMINAL_ORIGIN``
+   Exact browser origin. Defaults to ``http://127.0.0.1:<CLI port>``. Development
+   through Vite uses ``http://127.0.0.1:5173``. Nonlocal origins require HTTPS.
+
+``QUANT_TERMINAL_SECURE_COOKIE``
+   Defaults to ``false`` for loopback HTTP. Must be ``true`` for a nonlocal
+   HTTPS origin. The terminal never loads dotenv files implicitly.
+
+See ``docs/phase-6/development.md`` and ``docs/phase-6/security.md``. These
+settings do not enable broker submissions or change upstream defaults.
