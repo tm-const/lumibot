@@ -264,6 +264,21 @@ def test_market_indicators_respect_correction_availability_and_bucket_times(bund
     assert original["candles"] != changed["candles"]
 
 
+def test_quantstats_benchmark_aligns_before_all_metrics_are_computed():
+    import quantstats_lumi as qs
+
+    _, _, result = daily_demo_bundle()
+    benchmark = result.model_copy(update={"equity": result.equity[10:]})
+    payload, _ = quantstats_report(result, benchmark)
+    returns = daily_returns(result)
+    overlap = returns.index.intersection(daily_returns(benchmark).index)
+    assert payload["sample_count"] == len(overlap)
+    assert len(payload["return_distribution"]) == len(overlap)
+    assert payload["metrics"]["qs_daily_total_return"] == pytest.approx(
+        qs.stats.comp(returns.loc[overlap])
+    )
+
+
 def test_state_binding_rotation_and_raw_export_boundaries(terminal):
     app, client = terminal
     with pytest.raises(ValueError, match="another research environment"):

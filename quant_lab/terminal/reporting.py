@@ -36,6 +36,15 @@ def quantstats_report(
         }, None
     import quantstats_lumi as qs
 
+    benchmark_returns = daily_returns(benchmark) if benchmark else None
+    if benchmark_returns is not None:
+        overlap = returns.index.intersection(benchmark_returns.index)
+        if len(overlap) < 30 or (overlap[-1] - overlap[0]).days < 30:
+            raise ValueError(
+                "Benchmark requires 30 aligned observed daily returns spanning 30 days"
+            )
+        returns = returns.loc[overlap]
+        benchmark_returns = benchmark_returns.loc[overlap]
     rf = result.config.metrics.annual_risk_free_rate
     metrics = {
         "qs_daily_total_return": float(qs.stats.comp(returns)),
@@ -56,13 +65,6 @@ def quantstats_report(
     rolling_vol = qs.stats.rolling_volatility(
         returns, rolling_period=30, periods_per_year=252, prepare_returns=False
     )
-    benchmark_returns = daily_returns(benchmark) if benchmark else None
-    if benchmark_returns is not None:
-        overlap = returns.index.intersection(benchmark_returns.index)
-        if len(overlap) < 30:
-            raise ValueError("Benchmark requires 30 aligned observed daily returns")
-        returns = returns.loc[overlap]
-        benchmark_returns = benchmark_returns.loc[overlap]
 
     def points(series):
         return [
