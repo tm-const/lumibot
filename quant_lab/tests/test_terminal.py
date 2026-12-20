@@ -318,6 +318,17 @@ def test_body_limits_sort_validation_and_request_errors(terminal, bundle):
     assert invalid.status_code == 422
 
 
+def test_api_rate_limit_preserves_static_shell_access(terminal):
+    app, _ = terminal
+    limited = create_app(app.state.config.model_copy(update={"requests_per_minute": 10}))
+    with TestClient(limited) as client:
+        for _ in range(10):
+            assert client.get("/api/v1/system/health").status_code == 200
+        assert client.get("/api/v1/system/health").status_code == 429
+        assert client.get("/").status_code != 429
+        assert client.get("/assets/nonexistent.js").status_code != 429
+
+
 def test_real_background_backtest_and_sandboxed_report_generation(terminal):
     from quant_lab.terminal.services import daily_demo_bundle
 

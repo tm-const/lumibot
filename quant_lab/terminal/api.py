@@ -153,7 +153,10 @@ def create_app(config: TerminalConfig):
         started = time.perf_counter()
         try:
             ip = request.client.host if request.client else "local"
-            limiter.check("http:" + ip, config.requests_per_minute)
+            # API pacing must not make the login shell or its hashed assets
+            # inaccessible while a researcher is polling bounded jobs.
+            if request.url.path.startswith("/api/"):
+                limiter.check("http:" + ip, config.requests_per_minute)
             if request.method not in {"GET", "HEAD", "OPTIONS"}:
                 body = bytearray()
                 async for chunk in request.stream():
@@ -193,6 +196,8 @@ def create_app(config: TerminalConfig):
                 "Server-Timing": f"api;dur={elapsed:.3f}",
             }
         )
+        if request.url.path.startswith("/assets/") and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         if "Content-Security-Policy" not in response.headers:
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self'; script-src 'self'; "
