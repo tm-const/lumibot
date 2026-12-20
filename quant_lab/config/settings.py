@@ -28,9 +28,23 @@ class Settings:
     alpaca_api_secret: str = field(default="", repr=False)
     databento_api_key: str = field(default="", repr=False)
     log_level: str = "INFO"
+    operating_mode: str = "paper_dry_run"
+    enable_paper_order_submission: bool = False
+    dry_run: bool = True
 
     def __post_init__(self) -> None:
         self.assert_paper_only()
+        if (
+            type(self.enable_paper_order_submission) is not bool
+            or type(self.dry_run) is not bool
+            or self.operating_mode not in {"offline_simulation", "paper_dry_run", "paper_execution"}
+        ):
+            raise ConfigurationError("Invalid execution mode or submission controls")
+        requested = self.operating_mode == "paper_execution"
+        if self.enable_paper_order_submission is not requested or self.dry_run is requested:
+            raise ConfigurationError(
+                "Execution mode and paper submission/dry-run controls conflict"
+            )
         if self.log_level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
             raise ConfigurationError("LOG_LEVEL is invalid")
 
@@ -44,10 +58,14 @@ class Settings:
 
     def require_alpaca(self) -> None:
         self.assert_paper_only()
+        if self.operating_mode == "offline_simulation":
+            raise ConfigurationError("Offline simulation cannot construct network clients")
         if not self.alpaca_api_key.strip() or not self.alpaca_api_secret.strip():
             raise ConfigurationError("ALPACA_API_KEY and ALPACA_API_SECRET are required")
 
     def require_databento(self) -> None:
+        if self.operating_mode == "offline_simulation":
+            raise ConfigurationError("Offline simulation cannot construct network clients")
         if not self.databento_api_key.strip():
             raise ConfigurationError("DATABENTO_API_KEY is required")
 
@@ -69,4 +87,7 @@ class Settings:
             alpaca_api_secret=clean.get("ALPACA_API_SECRET", ""),
             databento_api_key=clean.get("DATABENTO_API_KEY", ""),
             log_level=clean.get("LOG_LEVEL", "INFO").strip().upper(),
+            operating_mode=clean.get("OPERATING_MODE", "paper_dry_run"),
+            enable_paper_order_submission=_boolean(clean, "ENABLE_PAPER_ORDER_SUBMISSION", "false"),
+            dry_run=_boolean(clean, "DRY_RUN", "true"),
         )

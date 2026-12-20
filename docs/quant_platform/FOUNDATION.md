@@ -5,6 +5,8 @@ Last Updated: 2026-12-18
 Status: Phase 1 baseline; extended by Sprints 2 and 3
 Audience: Platform contributors
 
+Current portfolio/risk and synthetic simulation: [SPRINT_4.md](SPRINT_4.md).
+
 ## Overview
 
 Current quantitative analytics and proposal-only construction are documented

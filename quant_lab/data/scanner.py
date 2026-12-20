@@ -54,6 +54,10 @@ def scan(chain: OptionChain, filters: ScanFilters, as_of: datetime) -> ScanResul
     for row in chain.observations:
         contract, quote = row.contract, row.quote
         reasons = []
+        if contract.metadata.status not in {None, "active"}:
+            reasons.append("inactive_contract")
+        if contract.metadata.tradable is False:
+            reasons.append("non_tradable_contract")
         if contract.provenance.received_at > as_of:
             reasons.append("contract_unavailable_at_as_of")
         if filters.underlying and contract.underlying != filters.underlying.upper():

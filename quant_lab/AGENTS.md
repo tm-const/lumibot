@@ -1,3 +1,6 @@
+Sprint 4 portfolio/risk/local simulation is documented in `docs/quant_platform/SPRINT_4.md`.
+Risk readiness is simulation/dry-run only; broker submission remains disabled.
+
 # Quant Lab conventions
 
 Custom platform instructions are in the opening section of root `AGENTS.md`.

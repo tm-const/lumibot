@@ -27,7 +27,7 @@ from quant_lab.data.models import (
 )
 from quant_lab.data.providers.base import Capability, DataRequest, MarketDataProvider, MarketRecord
 from quant_lab.data.providers.clients import alpaca_market_data_clients
-from quant_lab.data.providers.transport import ProviderError, ReadPolicy, protect_sdk
+from quant_lab.data.providers.transport import ProviderError, ReadPolicy
 from quant_lab.execution.paper import paper_account_client
 
 
@@ -47,12 +47,11 @@ class AlpacaProvider(MarketDataProvider):
         settings.require_alpaca()
         self.clock = clock
         if clients is None:
-            stock, option = alpaca_market_data_clients(settings, raw_data=True)
-            trading = paper_account_client(settings, raw_data=True)
             shared = policy or ReadPolicy()
-            self._stock, self._option, self._trading = (
-                protect_sdk(c, shared) for c in (stock, option, trading)
+            self._stock, self._option = alpaca_market_data_clients(
+                settings, raw_data=True, policy=shared
             )
+            self._trading = paper_account_client(settings, raw_data=True, policy=shared)
         else:
             self._stock, self._option, self._trading = clients
 
@@ -306,7 +305,7 @@ class AlpacaProvider(MarketDataProvider):
 
     def close(self) -> None:
         for client in (self._stock, self._option, self._trading):
-            client._session.close()
+            client.close()
 
     def default_chain(self, symbol: str) -> OptionChain:
         today = self.clock().astimezone(UTC).date()

@@ -94,7 +94,9 @@ def test_credentials_hidden_in_representation():
 
 
 def test_alpaca_client_always_uses_paper():
-    with patch("alpaca.trading.client.TradingClient") as client:
+    from alpaca.trading.client import TradingClient
+
+    with patch("alpaca.trading.client.TradingClient", wraps=TradingClient) as client:
         paper_account_client(Settings(alpaca_api_key="synthetic", alpaca_api_secret="synthetic"))
     client.assert_called_once_with("synthetic", "synthetic", paper=True)
 

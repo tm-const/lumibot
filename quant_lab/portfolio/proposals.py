@@ -115,7 +115,7 @@ def project_portfolio(
             grouped[underlying].append(lot.greeks_per_package.scaled(lot.proposal.quantity))
         losses.append(analyze_payoff(lot.proposal, (), costs).maximum_loss)
     totals = {key: None if key in missing else sum_greeks(value) for key, value in grouped.items()}
-    aggregate = None if missing else sum_greeks(totals.values())
+    aggregate = None if missing or len(totals) > 1 else sum_greeks(totals.values())
     return PortfolioProjection(
         lots=lots,
         package_count=sum(lot.proposal.quantity for lot in lots),
@@ -130,7 +130,7 @@ def project_portfolio(
         warnings=(
             "Projection only; no independent risk approval",
             "Standalone terminal loss sum ignores portfolio offsets, funding and assignment",
-            "Cross-underlying Greek sums describe simultaneous unit shocks, not one hedge",
+            "Cross-underlying raw Greeks are not summed; use management dollar exposures",
             "Absent/stale Greeks propagate as unknown, never zero",
             "Simulated changes reuse original estimated costs; refresh analysis before risk review",
         ),

@@ -27,3 +27,7 @@ payoffs use ask for purchases and bid for sales, with configurable fees.
 American exercise and cross-expiration valuation remain unsupported. Registry
 research status and execution eligibility remain unchanged. See
 ``docs/quant_platform/SPRINT_3.md`` for assumptions and demonstrations.
+
+Sprint 4 adds deterministic default-deny risk, reconciled portfolios, native
+package payload validation and persistent synthetic simulation. Submission
+remains disabled; see ``docs/quant_platform/SPRINT_4.md``.

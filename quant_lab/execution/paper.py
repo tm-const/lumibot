@@ -3,13 +3,19 @@
 from quant_lab.config.settings import Settings
 
 
-def paper_account_client(settings: Settings, *, raw_data: bool = False):
+def paper_account_client(settings: Settings, *, raw_data: bool = False, policy=None):
     settings.require_alpaca()
     from alpaca.trading.client import TradingClient
 
     # The endpoint cannot be overridden by configuration or caller kwargs.
     kwargs = {"raw_data": True} if raw_data else {}
-    return TradingClient(settings.alpaca_api_key, settings.alpaca_api_secret, paper=True, **kwargs)
+    from quant_lab.data.providers.transport import ReadPolicy
+    from quant_lab.execution.readonly import AccountReader
+
+    client = TradingClient(
+        settings.alpaca_api_key, settings.alpaca_api_secret, paper=True, **kwargs
+    )
+    return AccountReader(client, policy or ReadPolicy())
 
 
 class ExecutionDisabledError(RuntimeError):

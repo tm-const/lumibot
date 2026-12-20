@@ -1594,3 +1594,10 @@ safety settings are rejected. It reads ``ALPACA_API_KEY``, ``ALPACA_API_SECRET``
 and ``DATABENTO_API_KEY`` only when the corresponding provider is selected.
 ``LOG_LEVEL`` defaults to ``INFO``. Dotenv files must be selected explicitly.
 See ``docs/quant_platform/FOUNDATION.md`` for the custom installation and tests.
+
+
+Quant Lab Sprint 4 adds OPERATING_MODE (default paper_dry_run; also
+offline_simulation and paper_execution), ENABLE_PAPER_ORDER_SUBMISSION
+(default false) and DRY_RUN (default true). Execution-mode flags must be
+consistent, but submission remains unconditionally disabled in this release.
+Offline mode prevents provider clients. These controls apply only to quant_lab.

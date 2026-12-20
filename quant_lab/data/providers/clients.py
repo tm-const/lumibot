@@ -3,16 +3,27 @@
 from quant_lab.config.settings import Settings
 
 
-def alpaca_market_data_clients(settings: Settings, *, raw_data: bool = False):
+def alpaca_market_data_clients(settings: Settings, *, raw_data: bool = False, policy=None):
     settings.require_alpaca()
     from alpaca.data.historical import OptionHistoricalDataClient, StockHistoricalDataClient
 
+    from quant_lab.data.providers.transport import ReadPolicy
+    from quant_lab.execution.readonly import OptionReader, StockReader
+
+    shared = policy or ReadPolicy()
+
     return (
-        StockHistoricalDataClient(
-            settings.alpaca_api_key, settings.alpaca_api_secret, raw_data=raw_data
+        StockReader(
+            StockHistoricalDataClient(
+                settings.alpaca_api_key, settings.alpaca_api_secret, raw_data=raw_data
+            ),
+            shared,
         ),
-        OptionHistoricalDataClient(
-            settings.alpaca_api_key, settings.alpaca_api_secret, raw_data=raw_data
+        OptionReader(
+            OptionHistoricalDataClient(
+                settings.alpaca_api_key, settings.alpaca_api_secret, raw_data=raw_data
+            ),
+            shared,
         ),
     )
 

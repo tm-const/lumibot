@@ -1,0 +1,109 @@
+{
+  "environment": "synthetic_offline",
+  "not_backtest_or_broker_fill": true,
+  "risk": {
+    "approved": true,
+    "maximum_loss": 196.3,
+    "binding": "1b1a429d57aa71697fec0d806a2becae6e5a7c226c1c1e0ada7534bb126c3749",
+    "purpose": "offline_simulation_or_dry_run_only"
+  },
+  "native_payload": {
+    "qty": "1",
+    "type": "limit",
+    "time_in_force": "day",
+    "order_class": "mleg",
+    "client_order_id": "qp-63bafa9d640580b2e8163d08f062315a1fa2814c",
+    "legs": [
+      {
+        "symbol": "DEMO270115C00100000",
+        "ratio_qty": "1",
+        "side": "buy",
+        "position_intent": "buy_to_open"
+      },
+      {
+        "symbol": "DEMO270115C00105000",
+        "ratio_qty": "1",
+        "side": "sell",
+        "position_intent": "sell_to_open"
+      }
+    ],
+    "limit_price": "1.95"
+  },
+  "account": {
+    "account_key": "synthetic_demo",
+    "environment": "synthetic_offline",
+    "observed_at": "2026-12-21T15:00:00Z",
+    "equity": 99974.7,
+    "cash": 99806.85887341129,
+    "buying_power": 99778.4,
+    "options_buying_power": 99778.4,
+    "day_start_equity": 100000.0,
+    "high_water_equity": 100000.0,
+    "realized_pnl": 0.0,
+    "unrealized_pnl": -25.299999999999898,
+    "margin_used": 196.3,
+    "external_flows_since_day_start": 0.0,
+    "trading_blocked": false,
+    "options_trading_level": 3
+  },
+  "positions": [
+    {
+      "strategy": "bull_call_spread",
+      "packages": 1,
+      "cost_basis": 193.14112658871142,
+      "unrealized_pnl": -25.299999999999898,
+      "reserved_risk": 196.3
+    }
+  ],
+  "exposures": {
+    "raw_greeks_by_underlying": {
+      "DEMO": {
+        "delta": 27.750567383471388,
+        "gamma": 1.1931696156229767,
+        "theta": -1.3059565187740203,
+        "vega": 2.063529643457546,
+        "rho": 1.7953203889561724
+      }
+    },
+    "dollar_delta_by_underlying": {
+      "DEMO": 2775.056738347139
+    },
+    "gamma_pnl_for_one_percent_move": {
+      "DEMO": 0.5965848078114884
+    },
+    "gross_notional_by_underlying": {
+      "DEMO": 20000.0
+    },
+    "risk_by_expiration": {
+      "2027-01-15": 196.3
+    },
+    "capital_by_strategy": {
+      "bull_call_spread": 196.3
+    },
+    "total_reserved_risk": 196.3,
+    "total_reserved_capital": 196.3,
+    "open_position_count": 1,
+    "total_contract_count": 2,
+    "issues": []
+  },
+  "performance": {
+    "bull_call_spread:0.1.0": {
+      "realized_pnl": 0.0,
+      "fees": 1.3,
+      "filled_packages": 1
+    }
+  },
+  "rejected": {
+    "approved": false,
+    "reasons": [
+      "trade_loss_limit",
+      "portfolio_risk_limit",
+      "strategy_allocation_limit",
+      "underlying_notional_limit",
+      "contract_quantity_limit",
+      "expiration_concentration_limit",
+      "dollar_delta_limit"
+    ]
+  },
+  "journal_entries": 10
+}
