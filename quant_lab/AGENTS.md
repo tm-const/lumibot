@@ -1,3 +1,7 @@
+Phase 5 runbook: `docs/quant_platform/PHASE_5.md`. Preserve event/availability
+times, dated liquidity, explicit costs/settlement, licensed retention/export and
+shared capital. No Phase 6 before review; no automatic submission.
+
 Sprint 4 portfolio/risk/local simulation is documented in `docs/quant_platform/SPRINT_4.md`.
 Risk readiness is simulation/dry-run only; broker submission remains disabled.
 

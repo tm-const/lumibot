@@ -1,0 +1,87 @@
+{
+  "research_only": true,
+  "synthetic": true,
+  "dataset_id": "1c344479216fe5ef096f282e564a6c4506ea809984cd0c1258fa5780a92ce91d",
+  "run_id": "ef6eaa344adcca2d206632af64621695d27f27556c4e80089ac2b5064ee3e8ce",
+  "performance": {
+    "metrics": {
+      "total_return": -0.00012269880566917468,
+      "annualized_return": null,
+      "cagr": null,
+      "maximum_drawdown": 0.000160000000000049,
+      "sharpe": null,
+      "sortino": null,
+      "calmar": null,
+      "portfolio_volatility": null,
+      "value_at_risk": null,
+      "conditional_value_at_risk": null,
+      "profit_factor": 0.07535862850889456,
+      "win_rate": 0.5,
+      "average_winning_trade": 1.0000000000001363,
+      "average_losing_trade": -13.269880566922826,
+      "expected_value_per_trade": -6.1349402834613445,
+      "trades_per_year": null,
+      "capital_utilization": 0.009124436546963136,
+      "exposure_adjusted_return": -0.01733574856407817,
+      "consecutive_wins": 1.0,
+      "consecutive_losses": 1.0
+    },
+    "sample_count": 4,
+    "trade_count": 2,
+    "periods_per_year": 98280.0,
+    "risk_free_rate": 0.04,
+    "undefined": {
+      "annualized_return": "insufficient observations or zero denominator",
+      "cagr": "insufficient observations or zero denominator",
+      "sharpe": "insufficient observations or zero denominator",
+      "sortino": "insufficient observations or zero denominator",
+      "calmar": "insufficient observations or zero denominator",
+      "portfolio_volatility": "insufficient observations or zero denominator",
+      "value_at_risk": "insufficient observations or zero denominator",
+      "conditional_value_at_risk": "insufficient observations or zero denominator",
+      "trades_per_year": "insufficient observations or zero denominator"
+    },
+    "convention": "simple period returns; sample ddof=1; ACT/365.25 CAGR; empirical loss VaR"
+  },
+  "regimes": [
+    "sideways"
+  ],
+  "monte_carlo": {
+    "config": {
+      "seed": 42,
+      "simulations": 100,
+      "horizon": 10,
+      "block_size": 2,
+      "starting_capital": 100000.0,
+      "capital_floor": 95000.0,
+      "method": "block_bootstrap_returns"
+    },
+    "input_id": "2ccdd4d096377ccacf29a0b014f0f8c762c32df4eb162515ac178509a72575d3",
+    "terminal_capital": {
+      "P5": 99962.68809611595,
+      "P25": 99975.53127968681,
+      "P50": 99982.85194484305,
+      "P75": 99998.92131271411,
+      "P95": 100011.33168698919
+    },
+    "maximum_drawdown": {
+      "P5": 0.0,
+      "P25": 0.000160000000000049,
+      "P50": 0.0002457302327047439,
+      "P75": 0.000283374500645861,
+      "P95": 0.0004110366109555616
+    },
+    "capital_breach_probability": 0.0,
+    "adverse_return_shock": 0,
+    "limitations": [
+      "Empirical resampling is not a calibrated future distribution",
+      "Block length and historical selection materially affect results",
+      "No new tail states or option assignment paths are generated"
+    ]
+  },
+  "orders": 4,
+  "ranking_decision": "ranked_research_candidates",
+  "walk_forward_folds": 3,
+  "closed_trades": 2,
+  "risk_rejections": []
+}

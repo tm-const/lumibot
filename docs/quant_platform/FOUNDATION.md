@@ -7,6 +7,8 @@ Audience: Platform contributors
 
 Current portfolio/risk and synthetic simulation: [SPRINT_4.md](SPRINT_4.md).
 
+Current historical research, regimes and selection: [PHASE_5.md](PHASE_5.md).
+
 ## Overview
 
 Current quantitative analytics and proposal-only construction are documented

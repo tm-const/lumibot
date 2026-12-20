@@ -31,3 +31,8 @@ research status and execution eligibility remain unchanged. See
 Sprint 4 adds deterministic default-deny risk, reconciled portfolios, native
 package payload validation and persistent synthetic simulation. Submission
 remains disabled; see ``docs/quant_platform/SPRINT_4.md``.
+
+Phase 5 adds point-in-time historical replay with a LumiBot lifecycle bridge,
+regimes, risk-gated research rankings, metrics, chronological validation and
+seeded Monte Carlo. All results remain research-only. See
+``docs/quant_platform/PHASE_5.md`` for commands, formulas and limitations.

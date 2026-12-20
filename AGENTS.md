@@ -1,3 +1,7 @@
+Phase 5 historical research is documented in `docs/quant_platform/PHASE_5.md`.
+Read it before changing replay, regimes, scoring or validation. Phase 6 requires review.
+Research results never authorize execution; broker submission remains disabled.
+
 Sprint 4 portfolio/risk/local simulation is documented in `docs/quant_platform/SPRINT_4.md`.
 Risk readiness is simulation/dry-run only; broker submission remains disabled.
 
