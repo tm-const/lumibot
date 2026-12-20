@@ -782,7 +782,14 @@ function Builder({ context }: { context: TerminalContext }) {
               />
             </Field>
             <div className="form-actions">
-              <button className="primary" disabled={build.isPending}>
+              <button
+                className="primary"
+                disabled={
+                  build.isPending ||
+                  !context.asOf ||
+                  !(expiration || chain.data?.items[0]?.expiration)
+                }
+              >
                 {build.isPending ? "Analyzing…" : "Analyze package"}
               </button>
               <button type="button" onClick={save}>

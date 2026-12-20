@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
@@ -301,7 +301,11 @@ function Library({ context }: { context: TerminalContext }) {
 }
 function Settings({ context }: { context: TerminalContext }) {
   const client = useQueryClient();
-  const [poll, setPoll] = useState("3");
+  const [poll, setPoll] = useState(String(context.pollingSeconds));
+  useEffect(
+    () => setPoll(String(context.pollingSeconds)),
+    [context.pollingSeconds],
+  );
   const [dataset, setDataset] = useState("");
   const [retention, setRetention] = useState("24");
   const [message, setMessage] = useState("");
@@ -320,6 +324,13 @@ function Settings({ context }: { context: TerminalContext }) {
           </Field>
           <button
             onClick={async () => {
+              const seconds = Number(poll);
+              if (!Number.isFinite(seconds) || seconds < 1 || seconds > 60) {
+                context.notify(
+                  "Polling interval must be between 1 and 60 seconds.",
+                );
+                return;
+              }
               await api("/research", {
                 kind: "preferences",
                 title: "Terminal preferences",
@@ -329,6 +340,8 @@ function Settings({ context }: { context: TerminalContext }) {
                   theme: context.theme,
                 },
               });
+              context.setPollingSeconds(seconds);
+              client.invalidateQueries({ queryKey: ["library"] });
               context.notify(
                 "Preferences saved to your workspace. Theme is also retained locally.",
               );

@@ -30,6 +30,7 @@ const Markets = lazy(() => import("./pages/Markets"));
 const Options = lazy(() => import("./pages/Options"));
 const Workbench = lazy(() => import("./pages/Workbench"));
 const Research = lazy(() => import("./pages/Research"));
+const Testing = lazy(() => import("./pages/Testing"));
 const routes = [
   ["overview", "Overview", "01"],
   ["markets", "Markets", "02"],
@@ -46,6 +47,7 @@ const routes = [
   ["providers", "Data providers", "13"],
   ["system", "System health", "14"],
   ["settings", "Settings", "15"],
+  ["testing", "Testing & replay", "16"],
 ] as const;
 function Login() {
   const client = useQueryClient();
@@ -126,6 +128,7 @@ function Terminal() {
   const [symbol, setSymbol] = useState("DEMO");
   const [notice, setNotice] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
+  const [pollingSeconds, setPollingSeconds] = useState(3);
   useEffect(() => {
     setSession(session.data ?? null);
   }, [session.data]);
@@ -177,6 +180,25 @@ function Terminal() {
     enabled: !!session.data,
     staleTime: 15000,
   });
+  const preferenceId = library.data?.find(
+    (item) =>
+      item.kind === "preferences" && item.owner === session.data?.user_id,
+  )?.id;
+  const preferences = useQuery({
+    queryKey: ["preferences", preferenceId],
+    queryFn: () => api<WorkspaceItem>("/research/" + preferenceId),
+    enabled: !!preferenceId && !!session.data,
+  });
+  useEffect(() => {
+    const value = preferences.data?.payload?.polling_seconds;
+    if (
+      typeof value === "number" &&
+      Number.isFinite(value) &&
+      value >= 1 &&
+      value <= 60
+    )
+      setPollingSeconds(value);
+  }, [preferences.data]);
   const navigate = (next: string) => {
     history.pushState({}, "", `/${next}`);
     setRoute(next);
@@ -200,6 +222,8 @@ function Terminal() {
     theme,
     notify: setNotice,
     library: library.data ?? [],
+    pollingSeconds,
+    setPollingSeconds,
   };
   const title = routes.find((r) => r[0] === route)?.[1] ?? "Research workspace";
   async function logout() {
@@ -209,6 +233,7 @@ function Terminal() {
     });
     client.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
     setSession(null);
+    setPollingSeconds(3);
     client.setQueryData(["session"], null);
   }
   let page: React.ReactNode;
@@ -219,6 +244,7 @@ function Terminal() {
   else if (["options", "volatility", "builder", "scanner"].includes(route))
     page = <Options context={context} route={route} />;
   else if (route === "backtests") page = <Workbench context={context} />;
+  else if (route === "testing") page = <Testing context={context} />;
   else page = <Research context={context} route={route} />;
   return (
     <div className="app" data-nav={mobileNav ? "open" : "closed"}>

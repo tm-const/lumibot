@@ -3,6 +3,80 @@ import AxeBuilder from "@axe-core/playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 const screenshots = resolve("../artifacts/phase6/screenshots");
+test("saved polling preferences restore after reload", async ({ page }) => {
+  await login(page);
+  await navigate(page, "Settings");
+  await page.getByLabel("Preferred polling interval (seconds)").fill("2");
+  await page
+    .getByRole("button", { name: "Save preferences", exact: true })
+    .click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Preferences saved" }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByLabel("Preferred polling interval (seconds)"),
+  ).toHaveValue("2");
+});
+test("validation, daily reporting and controlled replay", async ({ page }) => {
+  await login(page);
+  await navigate(page, "Backtesting");
+  await page.getByRole("tab", { name: "Walk-forward", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Load synthetic validation example" })
+    .click();
+  await expect(page.getByLabel("Walk-forward request JSON")).not.toHaveValue(
+    "",
+  );
+  await page
+    .getByRole("button", { name: "Run walk-forward", exact: true })
+    .click();
+  await expect(
+    page.getByRole("figure", {
+      name: "Separate validation and out-of-sample scores",
+    }),
+  ).toBeVisible({ timeout: 60000 });
+  await page.getByRole("tab", { name: "Monte Carlo", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Run Monte Carlo", exact: true })
+    .click();
+  await expect(
+    page.getByRole("figure", {
+      name: "Monte Carlo terminal-capital percentiles",
+    }),
+  ).toBeVisible({ timeout: 60000 });
+  await page.getByRole("tab", { name: "Backtest", exact: true }).click();
+  await page
+    .getByLabel("Saved experiment template")
+    .selectOption({ label: "Daily portfolio research — configuration" });
+  await page.getByRole("button", { name: "Run backtest", exact: true }).click();
+  await expect(
+    page.getByRole("figure", { name: "Backtest equity result" }),
+  ).toBeVisible({ timeout: 60000 });
+  await page
+    .getByRole("button", { name: "Generate QuantStats HTML report" })
+    .click();
+  await expect(page.getByTitle("Sandboxed QuantStats tear sheet")).toBeVisible({
+    timeout: 60000,
+  });
+  await navigate(page, "Testing & replay");
+  await page
+    .getByLabel("Testing experiment template")
+    .selectOption({ label: "Options laboratory — configuration" });
+  await page
+    .getByRole("button", { name: "Create simulation", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Play replay", exact: true }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Play replay", exact: true }).click();
+  await expect(
+    page.getByRole("figure", { name: "Controlled replay equity" }),
+  ).toBeVisible({ timeout: 30000 });
+  await expect(
+    page.getByRole("button", { name: "Step event", exact: true }),
+  ).toBeDisabled({ timeout: 30000 });
+});
 async function login(page: Page) {
   await page.route("**/*", (route) => {
     const url = route.request().url();

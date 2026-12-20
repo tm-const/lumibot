@@ -9,4 +9,6 @@ export interface TerminalContext {
   theme: "dark" | "light";
   notify: (s: string) => void;
   library: WorkspaceItem[];
+  pollingSeconds: number;
+  setPollingSeconds: (seconds: number) => void;
 }

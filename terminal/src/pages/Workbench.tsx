@@ -81,7 +81,7 @@ export default function Workbench({ context }: { context: TerminalContext }) {
   const jobs = useQuery({
     queryKey: ["jobs"],
     queryFn: () => api<Job[]>("/jobs"),
-    refetchInterval: 1500,
+    refetchInterval: context.pollingSeconds * 1000,
   });
   const job = useQuery({
     queryKey: ["job", jobId],
@@ -90,7 +90,7 @@ export default function Workbench({ context }: { context: TerminalContext }) {
     refetchInterval: (q) =>
       q.state.data && terminalStates.includes(q.state.data.status)
         ? false
-        : 1000,
+        : context.pollingSeconds * 1000,
   });
   useEffect(() => {
     if (job.data && terminalStates.includes(job.data.status)) {
@@ -290,11 +290,26 @@ export default function Workbench({ context }: { context: TerminalContext }) {
             </>
           ) : tab === "Walk-forward" ? (
             <>
-              {context.dataset?.environment === "demo" && <button onClick={async () => {
-                try { const value = await api<{ walk_forward: unknown }>("/system/demo-templates");
-                  setWF(JSON.stringify(value.walk_forward, null, 2));
-                } catch (err) { setError(err instanceof Error ? err.message : "Template unavailable"); }
-              }}>Load synthetic validation example</button>}
+              {context.dataset?.environment === "demo" && (
+                <button
+                  onClick={async () => {
+                    try {
+                      const value = await api<{ walk_forward: unknown }>(
+                        "/system/demo-templates",
+                      );
+                      setWF(JSON.stringify(value.walk_forward, null, 2));
+                    } catch (err) {
+                      setError(
+                        err instanceof Error
+                          ? err.message
+                          : "Template unavailable",
+                      );
+                    }
+                  }}
+                >
+                  Load synthetic validation example
+                </button>
+              )}
               <p className="subtle">
                 Use a saved Phase 5 WalkForwardRequest. Training, validation and
                 out-of-sample labels remain chronological and purged.

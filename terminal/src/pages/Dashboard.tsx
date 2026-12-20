@@ -33,7 +33,7 @@ export default function Dashboard({
   const jobs = useQuery({
     queryKey: ["jobs"],
     queryFn: () => api<Job[]>("/jobs"),
-    refetchInterval: 3000,
+    refetchInterval: context.pollingSeconds * 1000,
   });
   const system = useQuery({
     queryKey: ["system"],
