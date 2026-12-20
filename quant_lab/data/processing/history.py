@@ -263,8 +263,9 @@ class HistoricalView(Record):
             quote = self.latest("quote", instrument.symbol)
             analytics = self.latest("iv", instrument.symbol)
             v = quote.values if quote else {}
-            metadata = instrument.contract.metadata.model_copy(
-                update={
+            metadata = type(instrument.contract.metadata).model_validate(
+                {
+                    **instrument.contract.metadata.model_dump(),
                     "open_interest": v.get("open_interest"),
                     "open_interest_date": quote.open_interest_date if quote else None,
                 }

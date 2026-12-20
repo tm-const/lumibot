@@ -1,0 +1,263 @@
+"""SQLite ownership/jobs/audit; existing DuckDB remains the market/research owner."""
+
+import json
+import secrets
+import sqlite3
+import threading
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from uuid import uuid4
+
+from quant_lab.data.processing.history import HistoricalCache, HistoricalDataset
+from quant_lab.data.storage.local import MarketStore
+from quant_lab.execution.domain import canonical, fingerprint
+
+
+def utcnow():
+    return datetime.now(UTC)
+
+
+class TerminalStore:
+    def __init__(self, directory: Path):
+        self.directory = directory
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.path = directory / "terminal.sqlite3"
+        self.market_path = directory / "research.duckdb"
+        self.market_lock = threading.RLock()
+        with self.connection() as db:
+            db.executescript("""
+                PRAGMA journal_mode=WAL;
+                CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY);
+                INSERT OR IGNORE INTO schema_version VALUES(1);
+                CREATE TABLE IF NOT EXISTS sessions(
+                  digest TEXT PRIMARY KEY, user_id TEXT, role TEXT, csrf TEXT, expires_at TEXT);
+                CREATE TABLE IF NOT EXISTS datasets(
+                  id TEXT PRIMARY KEY, owner TEXT, shared INTEGER, environment TEXT,
+                  expires_at TEXT, title TEXT);
+                CREATE TABLE IF NOT EXISTS workspace(
+                  id TEXT PRIMARY KEY, owner TEXT, kind TEXT, title TEXT, tags TEXT,
+                  archived INTEGER, payload TEXT, created_at TEXT);
+                CREATE TABLE IF NOT EXISTS jobs(
+                  id TEXT PRIMARY KEY, owner TEXT, operation TEXT, request TEXT,
+                  request_hash TEXT, idempotency TEXT, status TEXT, progress REAL,
+                  result TEXT, error TEXT, created_at TEXT, started_at TEXT,
+                  finished_at TEXT, cancel_requested INTEGER DEFAULT 0,
+                  UNIQUE(owner,idempotency));
+                CREATE TABLE IF NOT EXISTS artifacts(
+                  id TEXT PRIMARY KEY, owner TEXT, content BLOB, mime TEXT, title TEXT);
+                CREATE TABLE IF NOT EXISTS audit(
+                  id TEXT PRIMARY KEY, at TEXT, user_id TEXT, action TEXT,
+                  resource TEXT, request_id TEXT, outcome TEXT);
+            """)
+            if db.execute("SELECT version FROM schema_version").fetchall() != [(1,)]:
+                raise ValueError("Unsupported terminal database schema")
+        self.path.chmod(0o600)
+
+    @contextmanager
+    def connection(self):
+        db = sqlite3.connect(self.path, timeout=10)
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def audit(self, user_id, action, resource, request_id, outcome="ok"):
+        with self.connection() as db:
+            db.execute(
+                "INSERT INTO audit VALUES(?,?,?,?,?,?,?)",
+                (uuid4().hex, utcnow().isoformat(), user_id, action, resource, request_id, outcome),
+            )
+
+    def add_dataset(self, dataset, *, owner, shared, environment, retention_hours, title):
+        dataset = HistoricalDataset.model_validate_json(dataset.model_dump_json())
+        now = utcnow()
+        if dataset.created_at > now or not 0 < retention_hours <= 168:
+            raise ValueError(
+                "Require nonfuture data and explicit licensed retention up to 168 hours"
+            )
+        synthetic = all(e.nature == "synthetic" for e in dataset.events)
+        if (environment == "demo") != synthetic:
+            raise ValueError(
+                "Demo and observed research data must use separate server environments"
+            )
+        with self.market_lock:
+            market = MarketStore(self.market_path)
+            try:
+                HistoricalCache(market).put(
+                    dataset, now=now, retention=timedelta(hours=retention_hours)
+                )
+            finally:
+                market.close()
+        with self.connection() as db:
+            old = db.execute(
+                "SELECT owner,shared FROM datasets WHERE id=?", (dataset.dataset_id,)
+            ).fetchone()
+            if old and old != (owner, int(shared)):
+                raise ValueError("Dataset identity already belongs to another visibility scope")
+            db.execute(
+                "INSERT OR IGNORE INTO datasets VALUES(?,?,?,?,?,?)",
+                (
+                    dataset.dataset_id,
+                    owner,
+                    int(shared),
+                    environment,
+                    (now + timedelta(hours=retention_hours)).isoformat(),
+                    title,
+                ),
+            )
+        return dataset.dataset_id
+
+    def datasets(self, user):
+        with self.connection() as db:
+            rows = db.execute(
+                "SELECT id,owner,shared,environment,expires_at,title FROM datasets "
+                "WHERE expires_at>? AND (owner=? OR shared=1 OR ?='admin') ORDER BY title",
+                (utcnow().isoformat(), user["user_id"], user["role"]),
+            ).fetchall()
+        return [
+            dict(
+                zip(("id", "owner", "shared", "environment", "expires_at", "title"), r, strict=True)
+            )
+            for r in rows
+        ]
+
+    def dataset(self, key, user):
+        if key not in {d["id"] for d in self.datasets(user)}:
+            raise KeyError("Dataset unavailable")
+        with self.market_lock:
+            market = MarketStore(self.market_path)
+            try:
+                return HistoricalCache(market).get(key, now=utcnow())
+            finally:
+                market.close()
+
+    def create_session(self, user_id, role, seconds):
+        cookie, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+        with self.connection() as db:
+            db.execute("DELETE FROM sessions WHERE expires_at<=?", (utcnow().isoformat(),))
+            db.execute(
+                "INSERT INTO sessions VALUES(?,?,?,?,?)",
+                (
+                    fingerprint(cookie),
+                    user_id,
+                    role,
+                    csrf,
+                    (utcnow() + timedelta(seconds=seconds)).isoformat(),
+                ),
+            )
+        return cookie, csrf
+
+    def session(self, cookie):
+        with self.connection() as db:
+            row = db.execute(
+                "SELECT user_id,role,csrf,expires_at FROM sessions WHERE digest=? AND expires_at>?",
+                (fingerprint(cookie), utcnow().isoformat()),
+            ).fetchone()
+        return (
+            dict(zip(("user_id", "role", "csrf", "expires_at"), row, strict=True)) if row else None
+        )
+
+    def logout(self, cookie):
+        with self.connection() as db:
+            db.execute("DELETE FROM sessions WHERE digest=?", (fingerprint(cookie),))
+
+    @staticmethod
+    def allowed(owner, user):
+        return owner == user["user_id"] or user["role"] == "admin"
+
+    def save_item(self, user, kind, title, tags, payload):
+        key = uuid4().hex
+        with self.connection() as db:
+            db.execute(
+                "INSERT INTO workspace VALUES(?,?,?,?,?,?,?,?)",
+                (
+                    key,
+                    user["user_id"],
+                    kind,
+                    title,
+                    canonical(list(tags)),
+                    0,
+                    canonical(payload),
+                    utcnow().isoformat(),
+                ),
+            )
+        return key
+
+    def items(self, user, *, query="", kind=None, offset=0, limit=50):
+        with self.connection() as db:
+            rows = db.execute(
+                "SELECT id,owner,kind,title,tags,archived,created_at FROM workspace "
+                "WHERE (owner=? OR ?='admin') AND (? IS NULL OR kind=?) "
+                "AND (instr(lower(title),lower(?))>0 OR instr(lower(tags),lower(?))>0) "
+                "ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                (user["user_id"], user["role"], kind, kind, query, query, limit, offset),
+            ).fetchall()
+        result = []
+        for r in rows:
+            item = dict(
+                zip(
+                    ("id", "owner", "kind", "title", "tags", "archived", "created_at"),
+                    r,
+                    strict=True,
+                )
+            )
+            item["tags"] = json.loads(item["tags"])
+            result.append(item)
+        return result
+
+    def item(self, key, user):
+        with self.connection() as db:
+            row = db.execute(
+                "SELECT owner,payload,kind,title,tags,archived FROM workspace WHERE id=?", (key,)
+            ).fetchone()
+        if not row or not self.allowed(row[0], user):
+            raise KeyError("Item unavailable")
+        return {
+            "id": key,
+            "owner": row[0],
+            "payload": json.loads(row[1]),
+            "kind": row[2],
+            "title": row[3],
+            "tags": json.loads(row[4]),
+            "archived": bool(row[5]),
+        }
+
+    def archive(self, key, user, archived):
+        self.item(key, user)
+        with self.connection() as db:
+            db.execute("UPDATE workspace SET archived=? WHERE id=?", (int(archived), key))
+
+    def artifact(self, key, user):
+        with self.connection() as db:
+            row = db.execute(
+                "SELECT owner,content,mime,title FROM artifacts WHERE id=?", (key,)
+            ).fetchone()
+        if not row or not self.allowed(row[0], user):
+            raise KeyError("Artifact unavailable")
+        return row[1], row[2], row[3]
+
+    def add_artifact(self, user_id, content, mime, title):
+        key = uuid4().hex
+        with self.connection() as db:
+            db.execute(
+                "INSERT INTO artifacts VALUES(?,?,?,?,?)", (key, user_id, content, mime, title)
+            )
+        return key
+
+    def job(self, key, user):
+        with self.connection() as db:
+            db.row_factory = sqlite3.Row
+            row = db.execute("SELECT * FROM jobs WHERE id=?", (key,)).fetchone()
+        if not row or not self.allowed(row["owner"], user):
+            raise KeyError("Job unavailable")
+        result = dict(row)
+        result["request"] = json.loads(result["request"])
+        result["result"] = json.loads(result["result"]) if result["result"] else None
+        result.pop("request_hash")
+        result.pop("idempotency")
+        return result
