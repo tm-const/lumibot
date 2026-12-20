@@ -1,0 +1,161 @@
+{
+  "observed_date": "2026-12-19",
+  "candidates": [
+    {
+      "requested": "Lumiwealth/lumibot",
+      "repository": "Lumiwealth/lumibot",
+      "url": "https://github.com/Lumiwealth/lumibot",
+      "commit": "3dd7cc4ecd703e72854b45a2956819fc4c0594c8",
+      "commit_date": "2026-12-20T00:39:57Z",
+      "license": "GPL-3.0",
+      "archived": false,
+      "default_branch": "dev"
+    },
+    {
+      "requested": "Lumiwealth/quantstats_lumi",
+      "repository": "Lumiwealth/quantstats_lumi",
+      "url": "https://github.com/Lumiwealth/quantstats_lumi",
+      "commit": "d8549cc3d24d46fb057c83b7129108265043b73a",
+      "commit_date": "2026-11-12T06:30:31Z",
+      "license": "Apache-2.0",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "requested": "ranaroussi/quantstats",
+      "repository": "ranaroussi/quantstats",
+      "url": "https://github.com/ranaroussi/quantstats",
+      "commit": "d1a214fb906e76f974f45cdccf923b601c67a756",
+      "commit_date": "2026-11-02T14:00:34Z",
+      "license": "Apache-2.0",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "requested": "polakowo/vectorbt",
+      "repository": "polakowo/vectorbt",
+      "url": "https://github.com/polakowo/vectorbt",
+      "commit": "16eae937db92ce990db544af5ac9434b1b1f4226",
+      "commit_date": "2026-11-28T12:55:13Z",
+      "license": "NOASSERTION",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "requested": "OpenBB-finance/OpenBB",
+      "error": "TypeError: Cannot read properties of undefined (reading 'content')"
+    },
+    {
+      "requested": "freqtrade/frequi",
+      "repository": "freqtrade/frequi",
+      "url": "https://github.com/freqtrade/frequi",
+      "commit": "8429e33c9b5ab4d7ced408f622db5e5865075c2b",
+      "commit_date": "2026-12-18T05:39:32Z",
+      "license": "GPL-3.0",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "requested": "hummingbot/dashboard",
+      "repository": "hummingbot/dashboard",
+      "url": "https://github.com/hummingbot/dashboard",
+      "commit": "ee42595bec85518eda0b9fe1a56046d09a3e36c6",
+      "commit_date": "2025-10-27T16:41:45Z",
+      "license": "Apache-2.0",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "requested": "facebook/react",
+      "error": "TypeError: Cannot read properties of undefined (reading 'content')"
+    },
+    {
+      "requested": "plotly/dash",
+      "repository": "plotly/dash",
+      "url": "https://github.com/plotly/dash",
+      "commit": "c9219b6d974ce070eddf738cab3c347a68dabd3b",
+      "commit_date": "2026-12-17T21:35:34Z",
+      "license": "MIT",
+      "archived": false,
+      "default_branch": "dev"
+    },
+    {
+      "requested": "streamlit/streamlit",
+      "repository": "streamlit/streamlit",
+      "url": "https://github.com/streamlit/streamlit",
+      "commit": "5a04082babe5a29caf61db1fd6a9408bb7b00a4e",
+      "commit_date": "2026-12-19T08:52:29Z",
+      "license": "Apache-2.0",
+      "archived": false,
+      "default_branch": "develop"
+    },
+    {
+      "requested": "holoviz/panel",
+      "repository": "holoviz/panel",
+      "url": "https://github.com/holoviz/panel",
+      "commit": "a45c59d338659d5ab014ca18b9b0ca7cd23ae99e",
+      "commit_date": "2026-12-19T08:48:15Z",
+      "license": "BSD-3-Clause",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "requested": "tradingview/lightweight-charts",
+      "repository": "tradingview/lightweight-charts",
+      "url": "https://github.com/tradingview/lightweight-charts",
+      "commit": "f095ffc364579ae2b218aa84649c341411bc7bac",
+      "commit_date": "2026-12-18T10:28:57Z",
+      "license": "Apache-2.0",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "requested": "plotly/plotly.js",
+      "repository": "plotly/plotly.js",
+      "url": "https://github.com/plotly/plotly.js",
+      "commit": "fa0e6a1fc5614d09d3378072ff3c02cf575a9eae",
+      "commit_date": "2026-12-18T22:04:18Z",
+      "license": "MIT",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "requested": "apache/echarts",
+      "repository": "apache/echarts",
+      "url": "https://github.com/apache/echarts",
+      "commit": "51b1f214ab522b2737f2833b43a55b42fa219dc2",
+      "commit_date": "2026-12-15T19:12:25Z",
+      "license": "Apache-2.0",
+      "archived": false,
+      "default_branch": "master"
+    },
+    {
+      "requested": "grafana/grafana",
+      "repository": "grafana/grafana",
+      "url": "https://github.com/grafana/grafana",
+      "commit": "ab3d9b945a3380d880e7afa8ad83eb3e2855b70c",
+      "commit_date": "2026-12-19T00:36:19Z",
+      "license": "AGPL-3.0",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "requested": "prometheus/prometheus",
+      "repository": "prometheus/prometheus",
+      "url": "https://github.com/prometheus/prometheus",
+      "commit": "032e10b20723050d460ef9c273c4321e5af207b5",
+      "commit_date": "2026-12-18T17:13:03Z",
+      "license": "Apache-2.0",
+      "archived": false,
+      "default_branch": "main"
+    },
+    {
+      "requested": "OpenBB-finance/OpenBB",
+      "repository": "openbq-org/OpenBB",
+      "url": "https://github.com/openbq-org/OpenBB",
+      "commit": "97d575ea360144bafb71e986040f27f9df5d6cef",
+      "license": "Apache-2.0",
+      "note": "Original URL redirects; exact pinned LICENSE inspected. Hosted Workspace frontend not assumed included."
+    }
+  ]
+}
