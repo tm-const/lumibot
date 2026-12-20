@@ -1,0 +1,25 @@
+services:
+  research:
+    build:
+      context: ..
+      dockerfile: terminal/Dockerfile
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      QUANT_TERMINAL_ADMIN_TOKEN: ${QUANT_TERMINAL_ADMIN_TOKEN:?Set a server-only access token}
+      QUANT_TERMINAL_ORIGIN: http://127.0.0.1:8765
+      QUANT_TERMINAL_SECURE_COOKIE: "false"
+    volumes:
+      - research-state:/state
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 2g
+    cpus: 2
+volumes:
+  research-state:
