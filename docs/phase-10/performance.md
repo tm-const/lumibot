@@ -6,10 +6,10 @@ The local OS/process and Docker backend differ; compare like measurements.
 
 | Measurement | Observed |
 |---|---:|
-| Native container cold process startup / health | 8.891 s |
+| Native container cold process startup / health | 9.598 s |
 | Non-root container identity | UID 10001, aarch64 |
-| Container snapshot creation | 0.048 s |
-| Container isolated restore verification | 0.027 s |
+| Container snapshot creation | 0.0493 s |
+| Container isolated restore verification | 0.0283 s |
 | Local factory + lifespan | 5.830 s |
 | Local offline soak | 60.005 s; 59 successful status requests |
 | Admin status latency median / p95 / maximum | 16.56 / 21.86 / 23.48 ms |

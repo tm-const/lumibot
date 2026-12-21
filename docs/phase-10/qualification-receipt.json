@@ -1,0 +1,59 @@
+{
+  "format": true,
+  "phase": 10,
+  "recorded_at": "2026-12-21T21:20:58.874461+00:00",
+  "source_commit": "3d281601dce408a4a03e4411514fc06c1d120f48",
+  "runtime_source_id": "172e3b476e16a074fecd897c9e9a95c44e3f747e6bac5edac4a61bd7c5ff2ce6",
+  "upstream_commit": "2b85b6a5df062ff3ed220540a1dd16a69562a533",
+  "image_id": "sha256:c22e64e329d9e275c7e12ea7ec363c4c4f2ab07a136ed97b3f50d184dfde2430",
+  "scope": "offline synthetic ARM64 research and simulation only",
+  "python_tests": {
+    "macos_arm64": {
+      "passed": 340,
+      "seconds": 108.29
+    },
+    "linux_arm64_network_disabled": {
+      "passed": 340,
+      "seconds": 115.8
+    }
+  },
+  "frontend_tests": 9,
+  "browser_workflows": 10,
+  "ruff": true,
+  "pip_check": true,
+  "frontend_build": true,
+  "container": {
+    "image": "quant-platform:phase10-local",
+    "synthetic_only": true,
+    "external_deployment": false,
+    "startup_seconds": 9.59808416600572,
+    "backup_seconds": 0.04925724999338854,
+    "isolated_restore_seconds": 0.02825887499784585,
+    "uid": 10001,
+    "architecture": "aarch64",
+    "health": true,
+    "synthetic_data": true,
+    "research_job": true,
+    "persistent_restart": true,
+    "forced_shutdown_recovery": true,
+    "execution_denied": true,
+    "operational_readiness": true,
+    "encrypted_backup_isolated_restore": true,
+    "persistent_research_pause": true,
+    "private_bridge_loopback_publish": true,
+    "cleanup_owned_resources": true
+  },
+  "security": {
+    "python_advisories": "unresolved_filelock_entries",
+    "npm_audit": "service_failed",
+    "container_scan": "blocked_scout_login",
+    "custom_hygiene_findings": 0,
+    "historical_metadata_findings": 786
+  },
+  "hosted_ci": "not_run",
+  "external_deployment": false,
+  "paper_submission": false,
+  "live_submission": false,
+  "ai_inference": "disabled_pending_qualification",
+  "long_soaks": "not_run"
+}
