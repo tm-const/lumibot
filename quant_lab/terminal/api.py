@@ -141,9 +141,10 @@ def create_app(config: TerminalConfig):
             finally:
                 app.state.operations.close()
 
+    package_version = version("quant-platform-lab")
     app = FastAPI(
         title="Quant Research Terminal",
-        version="0.6.0",
+        version=package_version,
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
@@ -372,7 +373,7 @@ def create_app(config: TerminalConfig):
         return envelope(
             request,
             {
-                "version": "0.6.0",
+                "version": package_version,
                 "lumibot": version("lumibot"),
                 "quantstats_lumi": version("quantstats-lumi"),
                 "database": "ok",

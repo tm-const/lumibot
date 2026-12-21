@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quant-platform-lab"
-version = "0.6.0"
+version = "1.0.0rc1"
 description = "Paper-only quantitative research extensions for LumiBot"
 requires-python = ">=3.11"
 dependencies = ["lumibot==4.6.132", "python-dotenv", "alpaca-py>=0.42.0,<0.46", "pydantic>=2,<3",

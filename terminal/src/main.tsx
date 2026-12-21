@@ -1,3 +1,4 @@
+import { version as frontendVersion } from "../package.json";
 import React, {
   Suspense,
   lazy,
@@ -299,7 +300,7 @@ function Terminal() {
         </nav>
         <div className="sidebar-footer">
           <span className="status-dot" />
-          LOCAL WORKSPACE<small>Research only · v0.6.0</small>
+          LOCAL WORKSPACE<small>Research only · v{frontendVersion}</small>
         </div>
       </aside>
       <div className="workspace">
