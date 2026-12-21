@@ -1,8 +1,112 @@
-import { test, expect, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./backend";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 const screenshots = resolve("../artifacts/phase6/screenshots");
+test("offline evidence, hypothesis and untrusted-source workflow", async ({
+  page,
+}) => {
+  await login(page);
+  await navigate(page, "AI research");
+  await expect(
+    page.getByRole("heading", { name: "Native agent qualification" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Load synthetic evidence example" })
+    .click();
+  const input = page.getByLabel("Evidence provenance JSON");
+  const source = JSON.parse(await input.inputValue());
+  source.summary =
+    '<img src=x onerror="window.researchInjection=true"> Synthetic untrusted source text.';
+  await input.fill(JSON.stringify(source));
+  const saved = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/v1/evidence") && r.request().method() === "POST",
+  );
+  await page
+    .getByRole("button", { name: "Save evidence", exact: true })
+    .click();
+  const response = await saved;
+  expect(response.status()).toBe(201);
+  const id = (await response.json()).data.id;
+  await page
+    .getByRole("button", { name: /^Synthetic research evidence/ })
+    .click();
+  await expect(page.getByText(source.summary, { exact: true })).toBeVisible();
+  await page
+    .getByLabel("Evidence as-of UTC")
+    .fill(new Date(Date.parse(source.available_at) - 86400000).toISOString());
+  await expect(
+    page.getByText("No evidence available at this cutoff", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(source.summary, { exact: true }),
+  ).not.toBeVisible();
+  await page.getByLabel("Evidence as-of UTC").fill(source.available_at);
+  await page
+    .getByRole("button", { name: /^Synthetic research evidence/ })
+    .click();
+  expect(
+    await page.evaluate(
+      () =>
+        (window as Window & { researchInjection?: boolean }).researchInjection,
+    ),
+  ).toBeUndefined();
+  await page.getByLabel("Hypothesis definition JSON").fill(
+    JSON.stringify({
+      title: "Browser synthetic hypothesis",
+      thesis: "A deliberately synthetic, unverified proposition",
+      supporting_evidence: [id],
+      contradictory_evidence: [],
+      invalidation_conditions: ["A counterexample"],
+      evaluation_method: "Predefined held-out test",
+      mode: "historical",
+      as_of: source.available_at,
+    }),
+  );
+  await page
+    .getByRole("button", { name: "Save hypothesis", exact: true })
+    .click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Research hypothesis saved" }),
+  ).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Export licensed summary" }).click();
+  expect((await download).suggestedFilename()).toBe("evidence-summary.json");
+  const researchScreens = resolve("../artifacts/phase8/screenshots");
+  await mkdir(researchScreens, { recursive: true });
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    window.scrollTo(0, 0);
+  });
+  await page.waitForTimeout(200);
+  await page.screenshot({
+    path: resolve(researchScreens, "research-workspace.png"),
+    fullPage: false,
+  });
+  await page
+    .getByRole("button", { name: "Remove evidence", exact: true })
+    .click();
+  await expect(
+    page.getByText("No evidence available at this cutoff", { exact: true }),
+  ).toBeVisible();
+  source.title = "Short-lived browser evidence";
+  source.version_id = "v2";
+  source.retention_hours = 0.001;
+  source.summary = "Explicit short-retention fixture";
+  await input.fill(JSON.stringify(source));
+  await page
+    .getByRole("button", { name: "Save evidence", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: /^Short-lived browser evidence/ })
+    .click();
+  await expect(page.getByText(source.summary, { exact: true })).toBeVisible();
+  await expect(page.getByText(source.summary, { exact: true })).not.toBeVisible(
+    { timeout: 10000 },
+  );
+});
 test("saved polling preferences restore after reload", async ({ page }) => {
   await login(page);
   await navigate(page, "Settings");
@@ -81,9 +185,7 @@ async function login(page: Page) {
   await page.route("**/*", (route) => {
     const url = route.request().url();
     if (
-      url.startsWith(
-        process.env.QUANT_TERMINAL_TEST_URL ?? "http://127.0.0.1:8766",
-      ) ||
+      new URL(url).origin === process.env.QUANT_TERMINAL_TEST_URL ||
       url.startsWith("blob:") ||
       url.startsWith("data:")
     )

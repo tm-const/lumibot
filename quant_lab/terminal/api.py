@@ -719,6 +719,9 @@ def create_app(config: TerminalConfig):
     from quant_lab.terminal.testing import install_testing
 
     install_testing(app, envelope)
+    from quant_lab.terminal.research_ai import install_research
+
+    install_research(app, envelope)
     if config.frontend_dir.is_dir():
         assets = config.frontend_dir / "assets"
         if assets.is_dir():

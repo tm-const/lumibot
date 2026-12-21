@@ -28,6 +28,7 @@ class TerminalStore:
         self.market_lock = threading.RLock()
         self.maintenance_lock = threading.Lock()
         self.next_maintenance = 0.0
+        self.evidence_maintenance = None
         with self.connection() as db:
             db.executescript("""
                 PRAGMA journal_mode=WAL;
@@ -124,6 +125,8 @@ class TerminalStore:
                 finally:
                     market.close()
             self.next_maintenance = time.monotonic() + 30
+            if self.evidence_maintenance:
+                self.evidence_maintenance()
 
     def check_retained_item(self, key):
         with self.connection() as db:

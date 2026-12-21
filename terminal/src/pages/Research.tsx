@@ -8,6 +8,7 @@ import {
   type WorkspaceItem,
 } from "../api";
 import type { TerminalContext } from "../context";
+import AIResearch from "./AIResearch";
 import {
   Card,
   Chart,
@@ -40,36 +41,7 @@ export default function Research({
   });
   if (route === "library") return <Library context={context} />;
   if (route === "settings") return <Settings context={context} />;
-  if (route === "ai")
-    return (
-      <>
-        <Notice kind="warning">
-          Research AI is not configured for this workspace.
-        </Notice>
-        <Card title="Existing framework, explicit qualification">
-          <p>
-            LumiBot's AI infrastructure is available upstream. This terminal
-            does not yet have a qualified research-only tool policy, inference
-            credentials, evidence normalization or cost authorization.
-          </p>
-          <p>
-            No model or article content is fabricated. Full multi-agent
-            orchestration is deferred to Phase 8.
-          </p>
-          <div className="metric-grid">
-            <Metric label="Model" value="Not selected" />
-            <Metric label="Inference calls" value="None" />
-            <Metric label="Execution authority" value="Disabled" />
-          </div>
-        </Card>
-        <Card title="Research evidence library">
-          <p>
-            Save human-reviewed notes, sources and experiment results in
-            Research library while AI prerequisites are evaluated.
-          </p>
-        </Card>
-      </>
-    );
+  if (route === "ai") return <AIResearch context={context} />;
   if (route === "providers")
     return (
       <>

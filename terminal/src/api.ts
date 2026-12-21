@@ -249,12 +249,15 @@ export async function api<T>(
   method?: string,
   headers?: Record<string, string>,
 ): Promise<T> {
+  const verb = method ?? (body === undefined ? "GET" : "POST");
   const response = await fetch("/api/v1" + path, {
-    method: method ?? (body === undefined ? "GET" : "POST"),
+    method: verb,
     credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
-      ...(body === undefined ? {} : { "X-CSRF-Token": csrf }),
+      ...(["GET", "HEAD", "OPTIONS"].includes(verb.toUpperCase())
+        ? {}
+        : { "X-CSRF-Token": csrf }),
       ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),

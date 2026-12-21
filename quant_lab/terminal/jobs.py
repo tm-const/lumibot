@@ -187,6 +187,7 @@ class JobRunner:
             message = None
             status = None
             while True:
+                self.store.purge_expired()
                 with self.store.connection() as db:
                     cancel = db.execute(
                         "SELECT cancel_requested FROM jobs WHERE id=?", (key,)
