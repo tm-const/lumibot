@@ -85,8 +85,9 @@ include the shared clock utility while excluding test/build namespaces. Native
 ARM64 image construction uses pinned base digests/exact version locks; this is
 not a cross-platform/hash-verified wheel qualification. A fresh Linux container
 installation and network-disabled test suite provide stronger evidence than
-merely importing the host checkout. Hosted CI has not run; no hosted green
-certification is claimed.
+merely importing the host checkout. This release candidate has not been pushed or hosted-qualified; no hosted green
+certification is claimed for it. A separate concurrent authorized Phase 11B
+synchronization checkpoint records its own hosted run, described below.
 
 Performance is a small-fixture baseline: Phase 10 measured about 9.60 s container
 startup, 21.9 ms p95 in-process status latency over a 60-second smoke/soak,
@@ -155,3 +156,11 @@ artifacts whose exact identities are in the receipt, not published releases.
 Final screenshot review found a stale v0.6.0 sidebar label. The label now reads
 frontend package metadata, matching the RC build's SemVer. Browser/image evidence
 was refreshed after that fix; no theme token or layout was changed.
+
+A concurrent, separately authorized [Phase 11B GitHub checkpoint](../phase-11/github-qualification.md)
+was preserved during this work. It reports a push through 98dc765e1, hosted Python
+advisory failure, a passing npm audit with zero findings and an offline job still
+pending when recorded. That is earlier-source evidence, not an RC hosted pass.
+The candidate local npm request failed despite that earlier hosted success.
+These facts do not clear filelock/container or external acceptance blockers. No
+Phase 12 candidate push/tag/release/deployment was performed by this task.

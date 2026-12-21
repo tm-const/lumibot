@@ -5,8 +5,7 @@
 1. Resolve or substantiate the filelock advisory ranges/exposure with a compatible
    LumiBot/LiteLLM dependency solution. The trial major upgrade conflicted and was
    reverted; never patch metadata or suppress findings to force a green gate.
-2. Complete JavaScript/container OS advisory scans. The npm service failed and
-   Docker Scout required login before scanning. Review any results before clearance.
+2. Complete JavaScript/container OS advisory scans. The candidate local npm service failed; the separate Phase 11B hosted checkpoint reports zero npm findings. Docker Scout required login before scanning. Preserve those distinct source/run identities. Review any results before clearance.
 3. Connect the native subscription profile and qualify actual research specialists/
    tools/orchestration under real-model scoped/full eval rules. Current preflight
    requests login. No paid fallback or mocked quality certification is acceptable.

@@ -1,9 +1,7 @@
-Phase 12 files relative to Phase 11B checkpoint 98dc765e1.
+Files owned by the Phase 12 candidate checkpoint 14a24e651.
+Concurrent Phase 11 GitHub synchronization documentation is preserved separately.
 Wheels/images and raw artifacts remain ignored locally.
 
-docs/phase-11/defect-register.md
-docs/phase-11/github-qualification.md
-docs/phase-11/platform-verification-matrix.md
 docs/phase-12/README.md
 docs/phase-12/backlog.md
 docs/phase-12/certification-report.md
