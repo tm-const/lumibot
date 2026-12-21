@@ -241,3 +241,43 @@ def test_log_rotation_is_bounded_and_private(tmp_path):
         assert all(p.stat().st_mode & 0o777 == 0o600 for p in files)
     finally:
         ops.close()
+
+
+def test_expired_report_html_is_denied_then_physically_removed_before_backup(tmp_path):
+    store = TerminalStore(tmp_path / "state")
+    user = {"user_id": "admin", "role": "admin"}
+    marker = b"synthetic-report-content-with-source-retention"
+    artifact = store.add_artifact("admin", marker, "text/html", "Synthetic report")
+    now = utcnow()
+    with store.connection() as db:
+        db.execute(
+            "INSERT INTO jobs(id,owner,operation,request,status,result,created_at) "
+            "VALUES('report','admin','report','{}','succeeded',?,?)",
+            (json.dumps({"artifact_id": artifact}), now.isoformat()),
+        )
+        db.execute(
+            "INSERT INTO job_retention VALUES('report',?,NULL)",
+            ((now - timedelta(seconds=1)).isoformat(),),
+        )
+    with pytest.raises(KeyError):
+        store.artifact(artifact, user)
+    key = Fernet.generate_key().decode()
+    record = create_backup(store, key)
+    with store.connection() as db:
+        assert db.execute("SELECT count(*) FROM artifacts").fetchone()[0] == 0
+    archive = store.directory / "backups" / (record["id"] + ".fernet")
+    plain = Fernet(key.encode()).decrypt(archive.read_bytes())
+    assert marker not in plain
+
+
+def test_backup_refuses_legacy_job_payload_without_retention_authority(tmp_path):
+    store = TerminalStore(tmp_path / "state")
+    with store.connection() as db:
+        db.execute(
+            "INSERT INTO jobs(id,owner,operation,request,status,created_at) "
+            "VALUES('legacy','admin','backtest',?,'succeeded',?)",
+            ('{"dataset_id":"unqualified-legacy-source"}', utcnow().isoformat()),
+        )
+    with pytest.raises(ValueError, match="retention review"):
+        create_backup(store, Fernet.generate_key().decode())
+    assert not list((store.directory / "backups").glob("*.fernet"))

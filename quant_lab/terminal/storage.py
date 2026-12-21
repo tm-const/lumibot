@@ -135,6 +135,13 @@ class TerminalStore:
                     (now.isoformat(),),
                 ).fetchall()
                 for key, item in expired:
+                    db.execute(
+                        "DELETE FROM artifacts WHERE id IN (SELECT json_extract("
+                        "CASE WHEN json_valid(result) THEN result ELSE '{}' END, '$.artifact_id') "
+                        "FROM jobs WHERE id=? AND operation='report') "
+                        "AND owner=(SELECT owner FROM jobs WHERE id=?)",
+                        (key, key),
+                    )
                     db.execute("DELETE FROM model_reviews WHERE job_id=?", (key,))
                     db.execute("DELETE FROM model_review_events WHERE job_id=?", (key,))
                     db.execute("DELETE FROM workspace WHERE id=?", (item,))
@@ -357,7 +364,13 @@ class TerminalStore:
             row = db.execute(
                 "SELECT owner,content,mime,title FROM artifacts WHERE id=?", (key,)
             ).fetchone()
-        if not row or not self.allowed(row[0], user):
+            expired = db.execute(
+                "SELECT 1 FROM jobs j JOIN job_retention r ON r.job_id=j.id "
+                "WHERE j.operation='report' AND r.expires_at<=? AND json_extract("
+                "CASE WHEN json_valid(j.result) THEN j.result ELSE '{}' END, '$.artifact_id')=?",
+                (utcnow().isoformat(), key),
+            ).fetchone()
+        if not row or expired or not self.allowed(row[0], user):
             raise KeyError("Artifact unavailable")
         return row[1], row[2], row[3]
 

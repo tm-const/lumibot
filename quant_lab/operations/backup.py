@@ -47,6 +47,13 @@ def sqlite_snapshot(source, target, maximum):
 
 def _expiry(db, now, retention_hours):
     expiry = now + timedelta(hours=retention_hours)
+    legacy = db.execute(
+        "SELECT 1 FROM jobs j LEFT JOIN job_retention r ON r.job_id=j.id "
+        "WHERE r.job_id IS NULL AND (coalesce(j.request,'{}')!='{}' OR j.result IS NOT NULL) "
+        "LIMIT 1"
+    ).fetchone()
+    if legacy:
+        raise ValueError("Legacy research requires explicit retention review before backup")
     tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     for table in ("datasets", "job_retention", "research_evidence"):
         if table in tables:
@@ -128,12 +135,18 @@ def _create_backup(store, key, *, retention_hours=24, maximum_mb=64, ledger=None
 
                 if store.market_path.is_symlink():
                     raise ValueError("Analytical state must not be a symbolic link")
+                if store.market_path.stat().st_size > maximum:
+                    raise ValueError("Analytical state exceeds the backup envelope")
                 with duckdb.connect(str(store.market_path)) as market:
                     expiry = _market_expiry(market, now, expiry)
                     market.execute("CHECKPOINT")
-                if store.market_path.stat().st_size > maximum:
-                    raise ValueError("Analytical state exceeds the backup envelope")
-                shutil.copyfile(store.market_path, staging / "research.duckdb")
+                    # Rebuild live records, excluding deleted analytical pages from the archive.
+                    destination = str(staging / "research.duckdb").replace("'", "''")
+                    source_name = market.execute("SELECT current_database()").fetchone()[0]
+                    source_name = '"' + source_name.replace('"', '""') + '"'
+                    market.execute(f"ATTACH '{destination}' AS backup_snapshot")
+                    market.execute(f"COPY FROM DATABASE {source_name} TO backup_snapshot")
+                    market.execute("DETACH backup_snapshot")
             if ledger is not None:
                 sqlite_snapshot(Path(ledger), staging / "financial-ledger.sqlite3", maximum)
             files = {p.name: p.read_bytes() for p in staging.iterdir() if p.name in ALLOWED}

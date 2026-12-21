@@ -45,7 +45,7 @@ they do not establish that the vulnerable library is fixed. Do not mark the
 private-deployment security gate passed on this evidence alone.
 
 The official npm audit request failed; no JS advisory clearance is claimed.
-Container OS-package scanning remains a separate qualification requirement.
+Container OS-package scanning remains blocked: the installed Docker Scout 1.28.0 CLI requires operator login and exited before scanning the candidate. No image was pushed and no Docker account was connected. A qualified scanner/login is still required.
 Existing pip consistency checks are not security scans.
 
 The existing public-hygiene scanner inspected current tracked text and reported
@@ -90,3 +90,10 @@ execution denial, typed job bounds, JSON model validation and sandboxed reports.
 These are defensive application checks, not an independent penetration test or
 real-model prompt-injection qualification. Advisory and historical repository
 findings above remain open; Phase 10D is implemented with those explicit blockers.
+
+Final retention review found that expired report jobs could leave their HTML
+artifact accessible. Artifact reads now check the owning report's expiry, and
+retention cleanup deletes its HTML before clearing the job result. A regression
+checks immediate denial, physical row removal and absence from decrypted backup
+plaintext. Backups also reject legacy raw job payloads without a retention record;
+operators must review/clean that state rather than invent new license authority.

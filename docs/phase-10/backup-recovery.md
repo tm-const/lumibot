@@ -19,7 +19,7 @@ a snapshot alone does not mark it restore-verified. The API never accepts a
 restore destination or archive upload and never replaces running state.
 
 Backups capture terminal SQLite through its online backup API (including WAL
-commits), checkpoint/copy DuckDB under the shared operation lock, strip sessions
+commits), checkpoint and logically clone live DuckDB records under the shared operation lock, strip sessions
 and credential revision metadata, and include a manifest of checksums and sizes.
 The archive includes owned experiments, JSON model artifacts/reviews, schedules,
 configuration records, evidence and local historical snapshots. It excludes
@@ -91,3 +91,14 @@ private permissions and restore receipts. These prove fixture recovery, not a
 recovery SLA. Recovery point objective is the configured successful interval,
 limited by data TTL and failed backups; recovery time is not yet committed as an
 SLA. Host-loss/off-host and real-paper disaster exercises remain pending.
+
+Legacy raw job payloads lacking a retention record block snapshot creation.
+Review their source rights and clean expired legacy state explicitly before
+relying on backups. The application does not silently assign a new license/TTL
+to those records. Report HTML follows the owning report job's expiry and is
+removed before snapshotting expired results.
+
+Analytical snapshots use DuckDB `COPY FROM DATABASE` into new private staging,
+so deleted analytical pages are not copied into a fresh archive. This is a logical
+snapshot, not a filesystem erasure claim. The established operation is documented
+in [DuckDB COPY](https://duckdb.org/docs/2.0/sql/statements/copy#copy-from-database).
