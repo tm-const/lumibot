@@ -1,5 +1,7 @@
 """Server-only immutable configuration; never load dotenv or expose credential values."""
 
+import os
+import stat
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
@@ -99,8 +101,9 @@ class TerminalConfig(Record):
                     raise ValueError(f"Invalid {key}") from None
         for role in ("admin", "researcher", "viewer"):
             key = f"QUANT_TERMINAL_{role.upper()}_TOKEN"
-            if values.get(key):
-                config[role + "_token"] = SecretStr(values[key])
+            value = secret_value(values, key)
+            if value is not None:
+                config[role + "_token"] = SecretStr(value)
         config.update(explicit)
         return cls(**config)
 
@@ -109,3 +112,24 @@ def _boolean(value):
     if value.strip().lower() not in {"true", "false"}:
         raise ValueError("Explicit true/false required")
     return value.strip().lower() == "true"
+
+
+def secret_value(values: Mapping[str, str], key: str):
+    """Explicit environment or mounted file, never implicit search or path-bearing errors."""
+    value, source = values.get(key), values.get(key + "_FILE")
+    if value is not None and source is not None:
+        raise ValueError(f"Configure only {key} or its file variant")
+    if source is None:
+        return value
+    descriptor = None
+    try:
+        descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 2048:
+            raise ValueError("Invalid credential file")
+        return os.read(descriptor, 2049).decode("utf-8").rstrip("\r\n")
+    except (OSError, UnicodeError, ValueError):
+        raise ValueError("Configured credential file is unavailable or invalid") from None
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)

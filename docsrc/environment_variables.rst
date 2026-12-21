@@ -1624,3 +1624,23 @@ Quant Lab Phase 6 terminal
 
 See ``docs/phase-6/development.md`` and ``docs/phase-6/security.md``. These
 settings do not enable broker submissions or change upstream defaults.
+
+Quant Lab Phase 10 operational configuration
+-------------------------------------------
+
+The three terminal role credentials also accept explicit ``_FILE`` variants.
+Environment and file forms are mutually exclusive. Mounted files are read only
+at startup; no dotenv search occurs. Noninteractive startup requires a configured
+credential. Values are never part of image build arguments or frontend assets.
+
+``QUANT_TERMINAL_WORKER_ENABLED`` defaults to ``true``.
+``QUANT_TERMINAL_SESSION_SECONDS`` defaults to 7200,
+``QUANT_TERMINAL_REQUESTS_PER_MINUTE`` to 180,
+``QUANT_TERMINAL_MAXIMUM_BODY_BYTES`` to 4000000,
+``QUANT_TERMINAL_REQUEST_TIMEOUT_SECONDS`` to 30,
+``QUANT_TERMINAL_JOB_TIMEOUT_SECONDS`` to 120, and
+``QUANT_TERMINAL_MAXIMUM_QUEUED_JOBS`` to 8 (4 in the container preset).
+Boolean values must be true or false. Limits and origins are validated at startup.
+The research terminal rejects requested external order submission even when
+paper-mode switches are otherwise consistent. See
+``docs/phase-10/configuration.md`` and ``docs/phase-10/local-development.md``.

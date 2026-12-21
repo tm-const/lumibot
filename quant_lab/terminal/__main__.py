@@ -3,11 +3,12 @@
 import argparse
 import getpass
 import os
+import sys
 from pathlib import Path
 
 from pydantic import SecretStr
 
-from quant_lab.terminal.config import TerminalConfig
+from quant_lab.terminal.config import TerminalConfig, secret_value
 
 
 def main():
@@ -18,8 +19,10 @@ def main():
     parser.add_argument("--host", default="127.0.0.1", choices=("127.0.0.1", "0.0.0.0"))
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    token = os.environ.get("QUANT_TERMINAL_ADMIN_TOKEN")
+    token = secret_value(os.environ, "QUANT_TERMINAL_ADMIN_TOKEN")
     if not token:
+        if not sys.stdin.isatty():
+            parser.error("An explicit server access credential or credential file is required")
         token = getpass.getpass("Local admin access token (at least 32 characters): ")
     # Existing upstream switches disable credential-file discovery before any framework import.
     os.environ["PYTHON_DOTENV_DISABLED"] = "1"

@@ -1,0 +1,41 @@
+# Explicit configuration and credentials
+
+The terminal loads process variables or explicitly selected secret files only;
+it never searches for dotenv files. TerminalConfig is immutable and validates
+origins, distinct role credentials and resource limits before starting. Public
+errors do not echo values or private file locations.
+
+Each of `QUANT_TERMINAL_ADMIN_TOKEN`, `QUANT_TERMINAL_RESEARCHER_TOKEN` and
+`QUANT_TERMINAL_VIEWER_TOKEN` accepts a mutually exclusive `_FILE` variant for
+runtime-mounted credentials. Files must be regular, bounded UTF-8 files; symlinks,
+devices and ambiguous environment/file definitions are rejected. Keep operator
+source files private and grant them only to the intended container. Never place
+credentials in image build arguments, Git, reports, URLs or frontend assets.
+Noninteractive startup fails rather than waiting for a credential prompt.
+
+| Variable | Default / supported constraint |
+|---|---|
+| QUANT_TERMINAL_ORIGIN | CLI loopback origin; canonical scheme/host/port only |
+| QUANT_TERMINAL_SECURE_COOKIE | false for local HTTP; nonlocal origin requires HTTPS and true |
+| QUANT_TERMINAL_WORKER_ENABLED | true; one bounded research subprocess |
+| QUANT_TERMINAL_SESSION_SECONDS | 7200; 60–86400 |
+| QUANT_TERMINAL_REQUESTS_PER_MINUTE | 180; 10–10000 |
+| QUANT_TERMINAL_MAXIMUM_BODY_BYTES | 4000000; 1000–20000000 |
+| QUANT_TERMINAL_REQUEST_TIMEOUT_SECONDS | 30; 1–300 |
+| QUANT_TERMINAL_JOB_TIMEOUT_SECONDS | 120; 5–1200 |
+| QUANT_TERMINAL_MAXIMUM_QUEUED_JOBS | 8 locally; container preset 4; allowed 1–32 |
+
+Boolean variables require exactly true/false, case-insensitive. Origins reject
+userinfo, query, fragments and non-origin paths; harmless case/default-port/
+trailing-slash differences are canonicalized to browser Origin form. Role
+credentials are distinct 32–512-character values. Rotating any role credential
+invalidates existing sessions via the existing authentication revision binding.
+
+Execution settings are validated using the existing Settings owner. Live mode,
+contradictory paper switches and requested external submission fail startup.
+No terminal environment can enable paper submission. Provider credentials remain
+server-side and are not required for offline demonstration or tests.
+
+Server paths, profiles, private access and all later operational settings are
+documented in the corresponding runbooks. An untrusted document, model artifact
+or AI output cannot set these operational controls.

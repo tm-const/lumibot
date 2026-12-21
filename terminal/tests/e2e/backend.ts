@@ -7,9 +7,13 @@ import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-export const test = base.extend<{ backend: { url: string; token: string } }>({
+export const test = base.extend<{
+  backend: { url: string; token: string };
+  deploymentMode: "demo" | "research";
+}>({
+  deploymentMode: ["demo", { option: true }],
   backend: [
-    async ({}, use, info) => {
+    async ({ deploymentMode }, use, info) => {
       const socket = createServer();
       await new Promise<void>((done, reject) => {
         socket.once("error", reject);
@@ -48,7 +52,7 @@ export const test = base.extend<{ backend: { url: string; token: string } }>({
         [
           "-m",
           "quant_lab.terminal",
-          "--demo",
+          ...(deploymentMode === "demo" ? ["--demo"] : []),
           "--state-dir",
           state,
           "--port",

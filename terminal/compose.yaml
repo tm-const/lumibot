@@ -6,12 +6,18 @@ services:
     ports:
       - "127.0.0.1:8765:8765"
     environment:
-      QUANT_TERMINAL_ADMIN_TOKEN: ${QUANT_TERMINAL_ADMIN_TOKEN:?Set a server-only access token}
-      QUANT_TERMINAL_ORIGIN: http://127.0.0.1:8765
-      QUANT_TERMINAL_SECURE_COOKIE: "false"
+      QUANT_TERMINAL_ADMIN_TOKEN_FILE: /run/secrets/terminal_admin
+      QUANT_TERMINAL_ORIGIN: ${QUANT_TERMINAL_ORIGIN:-http://127.0.0.1:8765}
+      QUANT_TERMINAL_SECURE_COOKIE: ${QUANT_TERMINAL_SECURE_COOKIE:-false}
+      QUANT_TERMINAL_JOB_TIMEOUT_SECONDS: ${QUANT_TERMINAL_JOB_TIMEOUT_SECONDS:-120}
+      QUANT_TERMINAL_MAXIMUM_QUEUED_JOBS: ${QUANT_TERMINAL_MAXIMUM_QUEUED_JOBS:-4}
+    secrets:
+      - terminal_admin
     volumes:
       - research-state:/state
     init: true
+    restart: unless-stopped
+    stop_grace_period: 15s
     read_only: true
     tmpfs:
       - /tmp
@@ -21,5 +27,32 @@ services:
       - ALL
     mem_limit: 2g
     cpus: 2
+    pids_limit: 128
+    networks:
+      - private
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+  advanced:
+    extends:
+      service: research
+    profiles: [research, ml]
+    ports: !override
+      - "127.0.0.1:8767:8765"
+    environment:
+      QUANT_TERMINAL_ORIGIN: ${QUANT_TERMINAL_RESEARCH_ORIGIN:-http://127.0.0.1:8767}
+    command: ["python", "-m", "quant_lab.terminal", "--host", "0.0.0.0", "--state-dir", "/state"]
+    volumes: !override
+      - advanced-state:/state
 volumes:
   research-state:
+  advanced-state:
+secrets:
+  terminal_admin:
+    file: ${QUANT_TERMINAL_ADMIN_TOKEN_FILE:?Select an explicit access credential file}
+networks:
+  private:
+    # Published loopback access is required on Docker Desktop; no internal ports are published.
+    internal: false

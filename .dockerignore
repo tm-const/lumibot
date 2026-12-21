@@ -18,8 +18,15 @@ artifacts
 **/__pycache__
 **/*.sqlite*
 **/*.duckdb*
+**/*.db
+**/*.db-*
+**/*.sqlite3-*
 **/*.parquet
 terminal/node_modules
 terminal/dist
 terminal/test-results
 terminal/playwright-report
+**/node_modules
+**/.cache
+**/*.log
+**/*_credentials.json

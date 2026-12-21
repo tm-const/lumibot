@@ -5,7 +5,7 @@ import sqlite3
 import pytest
 from pydantic import SecretStr, ValidationError
 
-from quant_lab.terminal.config import TerminalConfig
+from quant_lab.terminal.config import TerminalConfig, secret_value
 from quant_lab.terminal.storage import TerminalStore
 
 TOKEN = "synthetic-operations-admin-token-for-tests"
@@ -86,3 +86,30 @@ def test_private_state_permissions_and_symlink_denial(tmp_path):
     alias.symlink_to(state, target_is_directory=True)
     with pytest.raises(ValueError, match="symbolic"):
         TerminalStore(alias)
+
+
+def test_explicit_secret_files_have_no_env_fallback_and_do_not_echo_paths(tmp_path):
+    path = tmp_path / "mounted-secret"
+    path.write_text(TOKEN + "\n")
+    key = "QUANT_TERMINAL_ADMIN_TOKEN"
+    assert secret_value({key + "_FILE": str(path)}, key) == TOKEN
+    with pytest.raises(ValueError, match="Configure only"):
+        secret_value({key: TOKEN, key + "_FILE": str(path)}, key)
+    alias = tmp_path / "alias"
+    alias.symlink_to(path)
+    with pytest.raises(ValueError) as error:
+        secret_value({key + "_FILE": str(alias)}, key)
+    assert str(alias) not in str(error.value) and TOKEN not in str(error.value)
+    with pytest.raises(ValueError):
+        secret_value({key + "_FILE": str(tmp_path)}, key)
+
+
+def test_filelock_existing_auth_api_remains_compatible(tmp_path):
+    from filelock import FileLock, Timeout
+
+    path = str(tmp_path / "synthetic-auth.lock")
+    with FileLock(path, mode=0o600, timeout=1):
+        with pytest.raises(Timeout):
+            FileLock(path, mode=0o600, timeout=0).acquire()
+    with FileLock(path, mode=0o600, timeout=1):
+        pass

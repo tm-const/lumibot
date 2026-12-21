@@ -403,7 +403,11 @@ function Terminal() {
             <Notice kind="error">{datasets.error.message}</Notice>
           )}
           <Suspense fallback={<Loading />}>
-            {!datasetId && datasets.isSuccess ? (
+            {!datasetId &&
+            datasets.isSuccess &&
+            !["settings", "system", "providers", "library", "ai"].includes(
+              route,
+            ) ? (
               <Empty title="No retained historical dataset">
                 <p>
                   Load a licensed local dataset from Settings, or start the

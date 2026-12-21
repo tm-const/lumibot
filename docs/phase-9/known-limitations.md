@@ -29,4 +29,6 @@ core, upstream SHA, agent runtime/prompts and root README remain unchanged.
 
 Next work should resolve prerequisite evidence and qualified PIT data, then
 expand selected methods only where measured gaps justify them. Phase 10 has not
-been started and requires completion/review of Phase 9 first.
+been started at this checkpoint. The subsequent explicit Phase 10 request
+authorizes infrastructure work; it does not complete the outstanding Phase 9
+qualification or authorize Phase 11.
