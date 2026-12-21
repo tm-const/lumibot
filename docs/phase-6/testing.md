@@ -1,7 +1,7 @@
 # Validation record
 
 The Phase 6D checkpoint passed 279 custom backend tests. The extended workspace
-passes 282 including controlled replay and benchmark alignment. These include API
+passes 283 including controlled replay and benchmark alignment. These include API
 authorization/CSRF/origin, typed inputs, pricing consistency, signed contract
 multipliers, independent risk, idempotency, process-isolated backtesting/reporting,
 retained ranking snapshots and expiry/export denial, cancellation publication races,
@@ -25,5 +25,5 @@ iframe boundaries. Artifacts are real browser captures under ignored
 `pip check` validates installed dependency consistency, not vulnerabilities. No
 completed npm/Python advisory scan or Docker build is claimed. The npm mirror
 returned an unsupported-audit error; the official advisory request failed.
-pip-audit and Docker are not installed. Hosted/public
+pip-audit and Docker qualification are pending. Hosted/public
 multi-tenancy and production security acceptance remain outside this local proof.

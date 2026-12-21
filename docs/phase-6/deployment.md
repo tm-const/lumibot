@@ -1,8 +1,13 @@
 # Deployment candidate
 
 The tested startup path is [local development](development.md). Docker files are
-a candidate, **not a qualified image**: Docker is unavailable on PATH here. No
-image build, Linux resolver qualification or container healthcheck is claimed.
+a candidate, **not a qualified image**. Docker Desktop 29.9.3 was found outside
+PATH and started; Compose 5.7.0 configuration validation passed. A Linux ARM64
+build installed the Python dependencies, then failed because setup had already
+created `/state`. Initialization now uses `mkdir -p` and recursive ownership,
+with dependency installation in a separate cacheable layer. A corrected rebuild
+could not start because the daemon socket became unavailable. Image export,
+runtime startup and container health remain unverified. No container was deployed.
 Do not publish this candidate until those checks pass. Linux dependencies resolve
 from the pinned checkout and terminal extras; the macOS freeze is not a Linux lock.
 Pin reviewed base-image digests and record the resolved Linux environment before

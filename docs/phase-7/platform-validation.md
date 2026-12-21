@@ -21,10 +21,14 @@ blocked; no live trading or Interactive Brokers integration is enabled.**
 | Emergency controls | Persistent simulation kill switch, replay stop | Replay stop persists | Disabled | Partial; no automatic liquidation/resume |
 | Docker/security advisories/performance load | Not fully qualified | Local candidate only | Not applicable | Pending tools/advisory scans and workload measurements |
 
-Latest full custom suite: **282 passed in 29.99 seconds**. Frontend component suite:
+Phase 7 qualification checkpoint: **283 passed in 29.94 seconds**. Frontend component suite:
 **9 passed**. Ruff and pip consistency checks pass. The expanded browser suite
 initially passed validation/report/replay, scanner, navigation and accessibility,
 and exposed a builder-loading race. The corrected five-workflow suite passed in 44.5 seconds; preference persistence passed separately in 3.1 seconds including runner startup.
+
+The later Phase 8 offline foundation passes 291 custom tests and seven browser
+workflows; see ../phase-8/implementation-report.md. This does not qualify the
+missing external paper execution path.
 
 No actual broker responses, broker acknowledgment timings, live market fills,
 account permissions or external acceptance outcomes were fabricated. No credential

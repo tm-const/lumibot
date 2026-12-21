@@ -1,7 +1,7 @@
 # Testing
 
 Use the full custom command in [Phase 6 development](../phase-6/development.md).
-The latest 282 passing tests include all prior offline checks and two new replay
+The latest 283 passing tests include all prior offline checks and two new replay
 tests: final-result parity with the existing backtest, stale-cursor rejection,
 durable paused state after an actual application factory restart, and rejection
 of a live testing environment. Nine frontend component tests and production

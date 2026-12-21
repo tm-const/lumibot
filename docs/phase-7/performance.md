@@ -1,6 +1,6 @@
 # Performance evidence
 
-Full local custom suite: 282 tests in 29.99 seconds. The latest measured browser
+Full local custom suite: 283 tests in 29.94 seconds. The latest measured browser
 receipt lives in ignored `artifacts/phase6/browser-performance.json`; see the
 Phase 6 performance conventions. Measurements are fixture/tooling observations,
 not broker throughput guarantees. Replay prefix reconstruction is intentionally

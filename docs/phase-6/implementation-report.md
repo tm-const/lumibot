@@ -13,7 +13,7 @@ portfolio/risk views, research persistence/exports and restored polling preferen
 Phase 7 extends the same app with controlled replay. Macro vintage data and AI
 provider/tool/cost qualification remain absent and are disclosed in the interface.
 
-Latest custom suite: 282 passed; nine frontend component tests; five expanded
+Latest custom suite: 283 passed; nine frontend component tests; five expanded
 browser workflows passed, plus preference persistence separately. Strict build,
 Ruff and pip consistency checks pass. Browser screenshots were captured and
 visually inspected under ignored artifacts/phase6/screenshots: overview-dark.png,
@@ -25,7 +25,9 @@ architecture-audit.md, open-source-evaluation.md, architecture-decision.md,
 third-party-licenses.md and dashboard-architecture.md. API and workflow commands:
 api-reference.md, api-additions.md and development.md. Deployment/testing/security/
 performance limitations are recorded in their corresponding documents and
-known-limitations.md. Docker is a candidate only; no Docker engine is installed.
+known-limitations.md. Docker is a candidate only; Compose validation passed and
+the attempted image build exposed a state-directory setup issue. That fix still
+needs image/startup qualification after the daemon becomes available again.
 Advisory scans did not complete: the mirror lacks audit support and the official
 request failed; pip-audit is absent. Do not interpret pip check as a security scan.
 

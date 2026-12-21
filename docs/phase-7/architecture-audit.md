@@ -39,7 +39,7 @@ acceptance. Existing option payload tests are not broker acceptance evidence.
 No broker credential values were inspected or printed. No broker call, order,
 paid data request, additional brokerage integration or live endpoint was added
 during this audit. AI provider qualification and macro vintage data remain absent.
-Docker is not available on PATH in the inspected development environment.
+Docker Desktop was found outside PATH; daemon 29.9.3 and Compose 5.7.0 were verified.
 
 ## Upstream documentation reviewed
 

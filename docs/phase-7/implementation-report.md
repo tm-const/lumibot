@@ -4,9 +4,9 @@ Phase 7 is partially implemented, not complete. The audit and controlled replay 
 
 The extension reuses Phase 5 replay, shared capital, schedules, risk, costs and metrics, plus terminal authentication/CSRF/ownership and SQLite. Sessions retain configuration, dataset identity, cursor, state and results. Duplicate cursor requests fail; restart pauses play. Dashboard `/testing` provides play/pause/step/stop and playback delay. Internal forward mode consumes retained events only; continuous feed ingestion and scheduling are not implemented.
 
-Phase 6 prerequisite fixes include the builder loading race, synthetic validation/scanner templates, quote-snapshot retention, benchmark alignment before report metrics, and applied/restored polling preferences. Docker remains an unqualified candidate because Docker is unavailable locally.
+Phase 6 prerequisite fixes include the builder loading race, synthetic validation/scanner templates, quote-snapshot retention, benchmark alignment before report metrics, and applied/restored polling preferences. Docker remains an unqualified candidate with Docker build qualification in progress.
 
-Verification: 282 custom tests passed in 29.99 seconds; nine component tests, strict TypeScript/production build, Ruff and pip consistency checks pass. Five browser workflows passed in 44.5 seconds; preference persistence passed separately in 3.1 seconds including runner. Actual subprocess backtests and QuantStats HTML reports were generated. Synthetic tests do not establish broker acceptance.
+Verification: 283 custom tests passed in 29.94 seconds; nine component tests, strict TypeScript/production build, Ruff and pip consistency checks pass. Five browser workflows passed in 44.5 seconds; preference persistence passed separately in 3.1 seconds including runner. Actual subprocess backtests and QuantStats HTML reports were generated. Synthetic tests do not establish broker acceptance.
 
 New API: `/api/v1/testing`, `/api/v1/replay`, `/api/v1/replay/{id}` and its `/control` operation. Implementation: `quant_lab/terminal/testing.py`, `terminal/src/pages/Testing.tsx`. Tests: `quant_lab/tests/test_testing_sessions.py` and terminal browser suite. Use [demo startup](../phase-6/development.md), then **Testing & replay**.
 

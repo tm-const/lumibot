@@ -17,7 +17,7 @@ extended independently. No live trading or external order submission is enabled.
 | Markets/technical | Existing regimes plus pandas indicators | Loaded equities/options only; no guaranteed predictive levels; limited drawing tools |
 | Macro | Blocked | No qualified release/vintage provider; no fabricated values |
 | AI research | Blocked capability disclosure | No configured provider/cost/tool policy; no inference; Phase 8 deferred |
-| Docker | Candidate only | No installed Docker; image build and Linux dependencies unverified |
+| Docker | Candidate only | Compose validated; image finalization/setup fix and runtime unverified; daemon unavailable on rebuild |
 | Security advisories | Incomplete | No completed external advisory scan; pip check is dependency consistency only |
 | Performance | Partially measured | Actual local browser timing; large-chain, RSS, cache-hit and concurrent workload benchmarks pending |
 | Broader UI features | Deferred | PDF infrastructure, comprehensive drawing tools, fitted surfaces, full optimization heatmaps, some cross-asset comparisons |
