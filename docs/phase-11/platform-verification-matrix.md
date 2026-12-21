@@ -25,9 +25,9 @@ partial/blocked. Source paths are relative to `quant_lab` unless stated otherwis
 | OPS-01 migrations/workers | terminal/migrations.py, jobs.py; operations/locks.py, scheduling.py | test_operations, test_operations_jobs | Job controls | Single owner, heartbeat, timeout, priority, DST/no catch-up | Partially verified; sustained mixed workloads pending |
 | OPS-02 monitoring/recovery | operations/monitoring.py, backup.py | test_operations_recovery/security | Pause + encrypted restore receipt | Private metrics, dedup alerts, authenticated restore into new paused state | Partially verified; host-loss/off-host/real-paper drills pending |
 | SEC-01 app boundary | terminal/security.py, api.py | Ownership/CSRF/session/origin/body/retention tests | Accessibility/denial and source markup escaping | No arbitrary shell/path/model/code API; logs omit raw data | Partially verified; independent adversarial review/eval scope limited |
-| SEC-02 supply chain | requirements locks, terminal/Dockerfile | pip check passes; advisory scan has findings | Not applicable | filelock/LiteLLM conflict, npm audit failure, Scout login blocker | Blocked; advisory triage/remediation and complete scans required |
+| SEC-02 supply chain | requirements locks, terminal/Dockerfile | pip check passes; hosted Python audit reports 40 advisories in one package | Not applicable | filelock/LiteLLM conflict remains; hosted npm audit passes with zero findings; Scout login blocker | Blocked; Python advisory triage/remediation and container scan required |
 | BUILD-01 native container | terminal/Dockerfile, compose.yaml | Native ARM64 startup/research/restart/restore receipts | Local browser workflows | UID10001, 2 GiB/2 CPU, private loopback, read-only root | Partially verified; current final rerun/hosted/AMD64 evidence tracked separately |
-| RELEASE-01 automation | .github/workflows/quant-platform.yml | YAML/action-pin checks; local equivalent steps | Local only | Read-only permissions, no brokerage/model/deploy secrets | Not tested hosted; no release has been published |
+| RELEASE-01 automation | .github/workflows/quant-platform.yml | First hosted run 50907453973 on 98dc765e1; local equivalent steps pass | Hosted offline qualification in progress at receipt time | Read-only permissions; Python advisory job failed, JavaScript scan passed | Hosted attempted; blocked; see github-qualification.md; no release published |
 
 The inherited baseline has 340 macOS Python tests, nine frontend tests and ten
 browser workflows. The final Linux ARM64 network-disabled container also passed 340 tests in 115.80 seconds after the retention fix. See the Phase 10 qualification receipt for the exact baseline; future Phase 11 results must retain their own source/run identity. Detailed Phase 11 audit and release decisions will update this matrix only
@@ -37,3 +37,8 @@ Phase 11B current macOS evidence: **372 passed in 110.16 seconds**, including
 32 new independent arithmetic/quadrature/DST/source-identity cases. Existing
 Phase 10 Linux/browser receipts remain their own baseline; final Phase 11 native
 container/browser qualification follows after remaining stabilization.
+
+The authorized GitHub synchronization and first hosted Phase 11 check are recorded
+in [github-qualification.md](github-qualification.md). That receipt separates the
+successful push/local checks from the failed hosted Python advisory gate and
+unfinished hosted offline qualification.
