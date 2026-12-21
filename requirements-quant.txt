@@ -1,6 +1,6 @@
 # Upstream supplies most initial dependencies; keep its declarations authoritative.
 -e .
--e ./quant_lab
+-e ./quant_lab[research]
 alpaca-py>=0.42.0,<0.46
 databento>=0.42.0
 python-dotenv

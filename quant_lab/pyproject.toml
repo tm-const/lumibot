@@ -14,6 +14,7 @@ dependencies = ["lumibot==4.6.132", "python-dotenv", "alpaca-py>=0.42.0,<0.46", 
 [project.optional-dependencies]
 databento = ["databento>=0.42.0"]
 terminal = ["fastapi==0.168.3", "uvicorn==0.58.0", "quantstats-lumi==1.1.6", "plotly==7.2.0"]
+research = ["scikit-learn==1.10.0", "statsmodels==0.15.0"]
 
 [tool.setuptools.package-data]
 "quant_lab.strategies" = ["catalog.json", "strategy.schema.json"]

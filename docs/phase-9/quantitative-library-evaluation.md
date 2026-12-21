@@ -11,8 +11,11 @@ identifies BSD-3-Clause and compatible binary wheels; the project environment's
 Python 3.12.16 satisfies scikit-learn's >=3.12 requirement. A binary-only dry run
 found six additions: the two selected packages plus threadpoolctl, patsy,
 formulaic and interface-meta. No installed numerical dependency needs upgrading.
-Install only when implementing their actual capabilities, then inspect installed
-license files, run numerical tests/pip check and refresh the environment record.
+Both packages and those four transitive dependencies are now installed in the
+project virtual environment. Installed license files were inspected (BSD/MIT;
+Patsy also identifies bundled third-party notices). Seven focused numerical/data
+tests and pip check passed. The environment lock was refreshed with the original
+upstream SHA preserved. This does not constitute an advisory/security clearance.
 
 | Candidate | Decision | Reason / remaining qualification |
 |---|---|---|
