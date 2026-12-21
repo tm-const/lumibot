@@ -84,7 +84,10 @@ class TerminalStore:
     @contextmanager
     def connection(self):
         with self.operation_lock:
-            db = sqlite3.connect(self.path, timeout=10)
+            if self.path.is_symlink():
+                raise ValueError("State files must not be symbolic links")
+            # Fail on a lost database instead of silently creating empty replacement state.
+            db = sqlite3.connect(self.path.resolve().as_uri() + "?mode=rw", uri=True, timeout=10)
             try:
                 yield db
                 db.commit()

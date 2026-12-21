@@ -54,6 +54,9 @@ def main():
             port=args.port,
             proxy_headers=False,
             access_log=False,
+            limit_concurrency=config.maximum_http_concurrency,
+            backlog=config.maximum_http_concurrency,
+            timeout_keep_alive=5,
         )
 
 

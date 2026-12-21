@@ -29,6 +29,7 @@ class TerminalConfig(Record):
     maximum_queued_jobs: int = Field(default=8, ge=1, le=32)
     worker_enabled: bool = True
     request_timeout_seconds: float = Field(default=30, ge=1, le=300)
+    maximum_http_concurrency: int = Field(default=32, ge=4, le=128)
 
     @field_validator("origin")
     @classmethod
@@ -90,6 +91,7 @@ class TerminalConfig(Record):
             "job_timeout_seconds": ("JOB_TIMEOUT_SECONDS", int),
             "maximum_queued_jobs": ("MAXIMUM_QUEUED_JOBS", int),
             "request_timeout_seconds": ("REQUEST_TIMEOUT_SECONDS", float),
+            "maximum_http_concurrency": ("MAXIMUM_HTTP_CONCURRENCY", int),
         }
         config = {}
         for field, (name, parse) in fields.items():

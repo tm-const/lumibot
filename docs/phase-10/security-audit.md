@@ -57,3 +57,36 @@ metadata findings require triage; they are not automatically classified as
 exposed credentials. No Git history was rewritten and no external credentials
 were rotated. Confirmed credentials, if found, require removal and owner-led
 revocation/rotation without reproducing values in this public report.
+
+## Phase 10D defensive remediation
+
+The configured HTTP deadline now covers request-body collection and handler
+response creation. A deadline returns a correlated 504. Cancellation cannot undo
+a transaction already committed by a synchronous handler; clients must reconcile
+by identifier and reuse the original idempotency key before retrying. Streaming
+report bodies have existing bounded artifact sizes. Uvicorn bounds concurrent
+connections/tasks, backlog and keepalive; CPU-heavy work remains in the bounded
+spawned worker rather than request handlers.
+
+Validation errors previously echoed extra JSON property names. Those names can
+contain sensitive user-supplied text; responses now identify only the controlled
+request section. Audit-store failure returns a sanitized 503 with security
+headers, and loss of an initialized database never creates replacement empty
+state. These controls are regression-tested using disposable local state.
+
+Backtest results inherit their source dataset expiry; dependent reports cannot
+extend it. Supplied-series Monte Carlo/walk-forward jobs now have a conservative
+24-hour maximum persistence window. This cap grants no license rights: operators
+must supply only data authorized for that window (or avoid submitting it).
+Previously retained legacy results require operator review/cleanup; this change
+does not retroactively infer a license or extend any existing retention.
+
+Worker startup releases its lease on failure. Claimed-but-not-enqueued schedule
+slots become interrupted after restart and require explicit retry. No interrupted
+research or execution instruction is automatically replayed.
+
+Existing tests cover role isolation, session rotation, CSRF, origin validation,
+execution denial, typed job bounds, JSON model validation and sandboxed reports.
+These are defensive application checks, not an independent penetration test or
+real-model prompt-injection qualification. Advisory and historical repository
+findings above remain open; Phase 10D is implemented with those explicit blockers.

@@ -39,3 +39,9 @@ server-side and are not required for offline demonstration or tests.
 Server paths, profiles, private access and all later operational settings are
 documented in the corresponding runbooks. An untrusted document, model artifact
 or AI output cannot set these operational controls.
+
+`QUANT_TERMINAL_MAXIMUM_HTTP_CONCURRENCY` defaults to 32 (allowed 4–128).
+The CLI applies it to Uvicorn connection/task admission and the listen backlog,
+with a five-second keepalive timeout. HTTP deadlines cover incoming bodies and
+response creation. A timeout cannot roll back an already committed synchronous
+operation: reconcile state and use the original idempotency key on retry.

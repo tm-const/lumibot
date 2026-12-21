@@ -303,16 +303,27 @@ class JobRunner:
 
         self.lease = StateLease(self.store.directory, "research-worker")
         self.lease.__enter__()
-        with self.store.connection() as db:
-            db.execute(
-                "UPDATE jobs SET status='interrupted',error='Server restarted; "
-                "create an explicit retry',finished_at=? "
-                "WHERE status IN ('running','canceling')",
-                (utcnow().isoformat(),),
+        try:
+            with self.store.connection() as db:
+                db.execute(
+                    "UPDATE jobs SET status='interrupted',error='Server restarted; "
+                    "create an explicit retry',finished_at=? "
+                    "WHERE status IN ('running','canceling')",
+                    (utcnow().isoformat(),),
+                )
+                db.execute(
+                    "UPDATE schedule_runs SET status='interrupted',reason="
+                    "'Explicit retry required after restart' WHERE status='claimed'"
+                )
+            self.heartbeat(force=True)
+            self.thread = threading.Thread(
+                target=self._loop, name="quant-research-worker", daemon=True
             )
-        self.heartbeat(force=True)
-        self.thread = threading.Thread(target=self._loop, name="quant-research-worker", daemon=True)
-        self.thread.start()
+            self.thread.start()
+        except Exception:
+            self.lease.__exit__()
+            self.lease = None
+            raise
 
     def close(self):
         self.stop.set()
@@ -323,10 +334,12 @@ class JobRunner:
         if self.process and self.process.is_alive():
             self.process.kill()
             self.process.join(timeout=1)
-        self.heartbeat("stopped", force=True)
-        if self.lease:
-            self.lease.__exit__()
-            self.lease = None
+        try:
+            self.heartbeat("stopped", force=True)
+        finally:
+            if self.lease:
+                self.lease.__exit__()
+                self.lease = None
 
     def _loop(self):
         while not self.stop.is_set():
@@ -642,7 +655,7 @@ def create_job(store, config, user, body, idempotency, *, priority=0):
                         (utcnow() + timedelta(hours=body.retention_hours)).isoformat(),
                     ),
                 )
-            elif isinstance(body, DATASET_RESEARCH):
+            elif isinstance(body, (BacktestJob, *DATASET_RESEARCH)):
                 expires = db.execute(
                     "SELECT expires_at FROM datasets WHERE id=?", (body.dataset_id,)
                 ).fetchone()[0]
@@ -655,6 +668,20 @@ def create_job(store, config, user, body, idempotency, *, priority=0):
                 if expires <= utcnow().isoformat():
                     raise HTTPException(409, "Source retention has expired")
                 db.execute("INSERT INTO job_retention VALUES(?,?,NULL)", (key, expires))
+            elif isinstance(body, ReportJob):
+                parent = db.execute(
+                    "SELECT expires_at FROM job_retention WHERE job_id=?", (body.backtest_job_id,)
+                ).fetchone()
+                expires = parent[0] if parent else (utcnow() + timedelta(hours=24)).isoformat()
+                if expires <= utcnow().isoformat():
+                    raise HTTPException(409, "Source retention has expired")
+                db.execute("INSERT INTO job_retention VALUES(?,?,NULL)", (key, expires))
+            else:
+                # Supplied return series also require a bounded persistence window.
+                db.execute(
+                    "INSERT INTO job_retention VALUES(?,?,NULL)",
+                    (key, (utcnow() + timedelta(hours=24)).isoformat()),
+                )
     return store.job(key, user)
 
 

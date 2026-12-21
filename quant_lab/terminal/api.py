@@ -1,5 +1,6 @@
 """Versioned authenticated research API. No execution or arbitrary-code endpoints."""
 
+import asyncio
 import json
 import time
 from contextlib import asynccontextmanager
@@ -158,19 +159,27 @@ def create_app(config: TerminalConfig):
         request.state.user_id = "anonymous"
         started = time.perf_counter()
         try:
-            ip = request.client.host if request.client else "local"
-            # API pacing must not make the login shell or its hashed assets
-            # inaccessible while a researcher is polling bounded jobs.
-            if request.url.path.startswith("/api/"):
-                limiter.check("http:" + ip, config.requests_per_minute)
-            if request.method not in {"GET", "HEAD", "OPTIONS"}:
-                body = bytearray()
-                async for chunk in request.stream():
-                    if len(body) + len(chunk) > config.maximum_body_bytes:
-                        raise HTTPException(413, "Request exceeds the configured size limit")
-                    body.extend(chunk)
-                request._body = bytes(body)
-            response = await call_next(request)
+            async with asyncio.timeout(config.request_timeout_seconds):
+                ip = request.client.host if request.client else "local"
+                # API pacing excludes the login shell and its hashed assets.
+                if request.url.path.startswith("/api/"):
+                    limiter.check("http:" + ip, config.requests_per_minute)
+                if request.method not in {"GET", "HEAD", "OPTIONS"}:
+                    body = bytearray()
+                    async for chunk in request.stream():
+                        if len(body) + len(chunk) > config.maximum_body_bytes:
+                            raise HTTPException(413, "Request exceeds the configured size limit")
+                        body.extend(chunk)
+                    request._body = bytes(body)
+                response = await call_next(request)
+        except TimeoutError:
+            response = JSONResponse(
+                {
+                    "error": {"code": 504, "message": "Request deadline exceeded"},
+                    "request_id": request.state.request_id,
+                },
+                status_code=504,
+            )
         except HTTPException as exc:
             response = JSONResponse(
                 {
@@ -191,6 +200,25 @@ def create_app(config: TerminalConfig):
         latencies.append(elapsed)
         if len(latencies) > 500:
             del latencies[:-500]
+        route = request.scope.get("route")
+        if request.url.path.startswith("/api/"):
+            try:
+                store.audit(
+                    request.state.user_id,
+                    getattr(route, "name", "unknown_route"),
+                    "api",
+                    request.state.request_id,
+                    str(response.status_code),
+                )
+            except Exception:
+                # An unavailable audit store cannot yield a successful operation response.
+                response = JSONResponse(
+                    {
+                        "error": {"code": 503, "message": "Operational storage unavailable"},
+                        "request_id": request.state.request_id,
+                    },
+                    status_code=503,
+                )
         response.headers.update(
             {
                 "X-Request-ID": request.state.request_id,
@@ -210,15 +238,6 @@ def create_app(config: TerminalConfig):
                 "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; "
                 "connect-src 'self'; object-src 'none'; base-uri 'none'; "
                 "frame-src 'self'; frame-ancestors 'self'"
-            )
-        route = request.scope.get("route")
-        if request.url.path.startswith("/api/"):
-            store.audit(
-                request.state.user_id,
-                getattr(route, "name", "unknown_route"),
-                "api",
-                request.state.request_id,
-                str(response.status_code),
             )
         return response
 
@@ -240,7 +259,15 @@ def create_app(config: TerminalConfig):
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
         # Never echo raw values, token bodies or exception contexts.
-        fields = [".".join(str(x) for x in e["loc"]) for e in exc.errors()]
+        # Extra-field locations contain attacker-controlled dictionary keys.
+        fields = sorted(
+            {
+                str(e["loc"][0])
+                if e["loc"] and e["loc"][0] in {"body", "query", "path", "header", "cookie"}
+                else "request"
+                for e in exc.errors()
+            }
+        )
         return JSONResponse(
             {
                 "error": {

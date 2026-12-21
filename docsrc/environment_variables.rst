@@ -1644,3 +1644,8 @@ Boolean values must be true or false. Limits and origins are validated at startu
 The research terminal rejects requested external order submission even when
 paper-mode switches are otherwise consistent. See
 ``docs/phase-10/configuration.md`` and ``docs/phase-10/local-development.md``.
+
+``QUANT_TERMINAL_MAXIMUM_HTTP_CONCURRENCY`` defaults to 32 (4–128).
+The CLI applies the bound to Uvicorn admission and backlog, with five-second
+keepalive. Request deadlines cover body collection and response creation;
+a timeout does not undo an already committed synchronous operation.
