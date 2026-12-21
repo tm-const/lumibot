@@ -1,15 +1,17 @@
 """Server-only immutable configuration; never load dotenv or expose credential values."""
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import ConfigDict, Field, SecretStr, field_validator, model_validator
 
 from quant_lab.data.models import Record
 
 
 class TerminalConfig(Record):
+    model_config = ConfigDict(hide_input_in_errors=True)
     state_dir: Path
     frontend_dir: Path = Path("terminal/dist")
     environment: Literal["demo", "research"] = "research"
@@ -24,6 +26,31 @@ class TerminalConfig(Record):
     job_timeout_seconds: int = Field(default=120, ge=5, le=1200)
     maximum_queued_jobs: int = Field(default=8, ge=1, le=32)
     worker_enabled: bool = True
+    request_timeout_seconds: float = Field(default=30, ge=1, le=300)
+
+    @field_validator("origin")
+    @classmethod
+    def canonical_origin(cls, value):
+        try:
+            url = urlsplit(value)
+            port = url.port
+        except ValueError:
+            raise ValueError("Explicit valid HTTP(S) origin required") from None
+        if (
+            any(c.isspace() for c in value)
+            or url.scheme not in {"http", "https"}
+            or not url.hostname
+            or url.path not in {"", "/"}
+            or url.username is not None
+            or url.password is not None
+            or url.query
+            or url.fragment
+            or "\\" in value
+        ):
+            raise ValueError("Origin must contain only HTTP(S) scheme, host and optional port")
+        host = f"[{url.hostname}]" if ":" in url.hostname else url.hostname
+        suffix = f":{port}" if port and port != {"http": 80, "https": 443}[url.scheme] else ""
+        return f"{url.scheme}://{host}{suffix}"
 
     @model_validator(mode="after")
     def security(self):
@@ -32,8 +59,8 @@ class TerminalConfig(Record):
             for s in (self.admin_token, self.researcher_token, self.viewer_token)
             if s
         ]
-        if any(len(t) < 32 for t in tokens) or len(tokens) != len(set(tokens)):
-            raise ValueError("Distinct server access tokens of at least 32 characters are required")
+        if any(not 32 <= len(t) <= 512 for t in tokens) or len(tokens) != len(set(tokens)):
+            raise ValueError("Distinct server access tokens of 32–512 characters are required")
         url = urlsplit(self.origin)
         if url.scheme not in {"http", "https"} or not url.hostname or url.path not in {"", "/"}:
             raise ValueError("Explicit HTTP(S) origin required")
@@ -42,3 +69,43 @@ class TerminalConfig(Record):
         ):
             raise ValueError("Nonlocal access requires HTTPS and secure cookies")
         return self
+
+    @classmethod
+    def from_environment(cls, values: Mapping[str, str], **explicit):
+        """No dotenv discovery; reject contradictory execution controls before startup."""
+        from quant_lab.config.settings import Settings
+
+        controls = Settings.load(environ=values)
+        if controls.enable_paper_order_submission:
+            raise ValueError("External order submission is not available in this research terminal")
+        fields = {
+            "origin": ("ORIGIN", str),
+            "cookie_secure": ("SECURE_COOKIE", _boolean),
+            "worker_enabled": ("WORKER_ENABLED", _boolean),
+            "session_seconds": ("SESSION_SECONDS", int),
+            "requests_per_minute": ("REQUESTS_PER_MINUTE", int),
+            "maximum_body_bytes": ("MAXIMUM_BODY_BYTES", int),
+            "job_timeout_seconds": ("JOB_TIMEOUT_SECONDS", int),
+            "maximum_queued_jobs": ("MAXIMUM_QUEUED_JOBS", int),
+            "request_timeout_seconds": ("REQUEST_TIMEOUT_SECONDS", float),
+        }
+        config = {}
+        for field, (name, parse) in fields.items():
+            key = "QUANT_TERMINAL_" + name
+            if key in values:
+                try:
+                    config[field] = parse(values[key])
+                except ValueError:
+                    raise ValueError(f"Invalid {key}") from None
+        for role in ("admin", "researcher", "viewer"):
+            key = f"QUANT_TERMINAL_{role.upper()}_TOKEN"
+            if values.get(key):
+                config[role + "_token"] = SecretStr(values[key])
+        config.update(explicit)
+        return cls(**config)
+
+
+def _boolean(value):
+    if value.strip().lower() not in {"true", "false"}:
+        raise ValueError("Explicit true/false required")
+    return value.strip().lower() == "true"

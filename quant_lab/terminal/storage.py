@@ -22,14 +22,25 @@ def utcnow():
 class TerminalStore:
     def __init__(self, directory: Path):
         self.directory = directory
+        if directory.is_symlink():
+            raise ValueError("State directory must not be a symbolic link")
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        directory.chmod(0o700)
         self.path = directory / "terminal.sqlite3"
         self.market_path = directory / "research.duckdb"
+        for path in (self.path, self.market_path):
+            if path.is_symlink():
+                raise ValueError("State files must not be symbolic links")
+        self.path.touch(mode=0o600, exist_ok=True)
+        self.path.chmod(0o600)
         self.market_lock = threading.RLock()
         self.maintenance_lock = threading.Lock()
         self.next_maintenance = 0.0
         self.evidence_maintenance = None
         with self.connection() as db:
+            table = db.execute("SELECT 1 FROM sqlite_master WHERE name='schema_version'").fetchone()
+            if table and db.execute("SELECT version FROM schema_version").fetchall() != [(1,)]:
+                raise ValueError("Unsupported terminal database schema")
             db.executescript("""
                 PRAGMA journal_mode=WAL;
                 CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY);
