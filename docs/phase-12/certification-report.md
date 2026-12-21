@@ -3,6 +3,12 @@
 **Recommendation: NO-GO for Quant Platform v1.0.0 stable.**
 **Artifact status: unpublished 1.0.0rc1 review candidate.**
 
+This report preserves the original candidate-preparation assessment. Subsequent
+owner-authorized source synchronization and fresh validation are recorded in
+[synchronization-review.md](synchronization-review.md). Statements below about
+the candidate not yet being pushed describe that earlier checkpoint; stable
+publication remains unauthorized and certification remains blocked.
+
 The offline quantitative research/simulation foundation has reproducible evidence.
 The requested integrated AI/continuous-forward/authorized-paper product is incomplete,
 and security clearance remains blocked. Mandatory acceptance conditions are not

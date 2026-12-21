@@ -109,6 +109,10 @@ context*.json
 .env.*
 !.env.example
 !.env.*.example
+# Root-level local authentication files; synthetic fixtures elsewhere stay visible.
+/auth.json
+/credentials.json
+/*_credentials.json
 *.db
 *.db-*
 *.sqlite*
