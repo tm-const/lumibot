@@ -213,6 +213,122 @@ async function navigate(page: Page, label: string) {
   await link.click();
 }
 
+test("quantitative features, chronological models and registry workflow", async ({
+  page,
+}) => {
+  await login(page);
+  await page
+    .getByRole("combobox", { name: "Dataset", exact: true })
+    .selectOption({ label: "Daily portfolio research" });
+  await navigate(page, "Quantitative laboratory");
+  await page
+    .getByRole("button", { name: "Load daily research configuration" })
+    .click();
+  await expect(
+    page.getByLabel("Quantitative research configuration JSON"),
+  ).toHaveValue(/return_1/);
+  await page.getByRole("button", { name: "Run bounded research" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Research job: succeeded" }),
+  ).toBeVisible({ timeout: 60000 });
+  await expect(
+    page.getByRole("table", { name: "Feature availability and distributions" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("figure", { name: "Point-in-time feature history" }),
+  ).toBeVisible();
+  const output = resolve("../artifacts/phase9/screenshots");
+  await mkdir(output, { recursive: true });
+  await page
+    .getByRole("heading", { name: "Research job result", exact: true })
+    .evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await page.screenshot({
+    path: resolve(output, "features-dark.png"),
+    fullPage: false,
+  });
+  await page
+    .getByRole("tab", { name: "Model laboratory", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Load daily research configuration" })
+    .click();
+  await expect(page.getByLabel("Research hypothesis")).toHaveValue(
+    /Compare delayed/,
+  );
+  await page
+    .getByLabel("Research hypothesis")
+    .fill("Synthetic delayed-return research; no profitability assertion");
+  await page.getByLabel("Final-test access").selectOption("true");
+  const requested = page.waitForResponse(
+    (r) => r.url().endsWith("/api/v1/jobs") && r.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Run bounded research" }).click();
+  const modelId = (await (await requested).json()).data.id;
+  await expect(
+    page.getByRole("status").filter({ hasText: "Research job: succeeded" }),
+  ).toBeVisible({ timeout: 60000 });
+  await expect(
+    page.getByRole("table", { name: "Preserved model trials" }),
+  ).toBeVisible();
+  await page
+    .getByRole("heading", { name: "Research job result", exact: true })
+    .evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await page.screenshot({
+    path: resolve(output, "models-dark.png"),
+    fullPage: false,
+  });
+  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await page
+    .getByRole("heading", { name: "Research job result", exact: true })
+    .evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await page.screenshot({
+    path: resolve(output, "models-light.png"),
+    fullPage: false,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 2,
+    ),
+  ).toBeTruthy();
+  await page
+    .getByRole("heading", { name: "Research job result", exact: true })
+    .evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await page.screenshot({
+    path: resolve(output, "models-mobile.png"),
+    fullPage: false,
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole("button", { name: "Switch to dark theme" }).click();
+  await page
+    .getByRole("tab", { name: "Registry & monitoring", exact: true })
+    .click();
+  await page.getByLabel("Inspect model").selectOption(modelId);
+  await expect(
+    page.getByRole("button", { name: "Run retrospective drift diagnostics" }),
+  ).toBeVisible();
+  await page.getByLabel("Review state").selectOption("rejected");
+  await page
+    .getByLabel("Review note")
+    .fill(
+      "Synthetic model still lacks independent strategy and risk qualification",
+    );
+  await page.getByRole("button", { name: "Record model review" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Model review recorded" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Run retrospective drift diagnostics" })
+    .click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Research job: succeeded" }),
+  ).toBeVisible({ timeout: 60000 });
+  await page.getByRole("tab", { name: "Experiments", exact: true }).click();
+  await expect(page.getByText(/model_training · succeeded/)).toBeVisible();
+  const report = await new AxeBuilder({ page }).analyze();
+  expect(report.violations).toEqual([]);
+});
+
 test("core research workflow through save and export", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

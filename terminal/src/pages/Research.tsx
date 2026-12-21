@@ -197,20 +197,24 @@ function Library({ context }: { context: TerminalContext }) {
           {item.data ? (
             <>
               <div className="form-actions">
-                <a
-                  href={"/api/v1/research/" + selected + "/export"}
-                  className="button"
-                  download
-                >
-                  Export JSON
-                </a>
-                <a
-                  href={"/api/v1/research/" + selected + "/export?format=csv"}
-                  className="button"
-                  download
-                >
-                  Export CSV
-                </a>
+                {!item.data.retention_protected && (
+                  <a
+                    href={"/api/v1/research/" + selected + "/export"}
+                    className="button"
+                    download
+                  >
+                    Export JSON
+                  </a>
+                )}
+                {!item.data.retention_protected && (
+                  <a
+                    href={"/api/v1/research/" + selected + "/export?format=csv"}
+                    className="button"
+                    download
+                  >
+                    Export CSV
+                  </a>
+                )}
                 <button
                   onClick={async () => {
                     await api(
@@ -226,22 +230,30 @@ function Library({ context }: { context: TerminalContext }) {
                 >
                   {item.data.archived ? "Restore" : "Archive"}
                 </button>
-                <button
-                  onClick={async () => {
-                    await api("/research", {
-                      kind: item.data?.kind,
-                      title: item.data?.title + " — copy",
-                      tags: item.data?.tags,
-                      payload: item.data?.payload,
-                    });
-                    client.invalidateQueries({ queryKey: ["library"] });
-                    context.notify("Research configuration duplicated.");
-                  }}
-                >
-                  Duplicate
-                </button>
+                {!item.data.retention_protected && (
+                  <button
+                    onClick={async () => {
+                      await api("/research", {
+                        kind: item.data?.kind,
+                        title: item.data?.title + " — copy",
+                        tags: item.data?.tags,
+                        payload: item.data?.payload,
+                      });
+                      client.invalidateQueries({ queryKey: ["library"] });
+                      context.notify("Research configuration duplicated.");
+                    }}
+                  >
+                    Duplicate
+                  </button>
+                )}
                 <button onClick={() => setSelected("")}>New note</button>
               </div>
+              {item.data.retention_protected && (
+                <Notice>
+                  This result expires with its source retention. Export and
+                  duplication are unavailable.
+                </Notice>
+              )}
               <JsonView value={item.data.payload} />
             </>
           ) : (

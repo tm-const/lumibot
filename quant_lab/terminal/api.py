@@ -58,6 +58,12 @@ from quant_lab.terminal.storage import TerminalStore
 
 CAPABILITIES = [
     {
+        "id": "quantitative",
+        "status": "partial",
+        "detail": "Bounded PIT features/statistics, classical JSON models and allocation; "
+        "research extra required; genuine forward/AI qualification remains pending",
+    },
+    {
         "id": "market",
         "status": "available",
         "detail": "Loaded equity/ETF historical datasets; no automatic provider requests",

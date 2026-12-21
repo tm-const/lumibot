@@ -4,6 +4,7 @@ import json
 import multiprocessing
 import re
 import socket
+import sys
 import threading
 import time
 from datetime import UTC, timedelta
@@ -109,6 +110,11 @@ def _worker(pipe, request, payload, timeout):
                 "data_basis": "retained_dataset"
                 if isinstance(job, DATASET_RESEARCH)
                 else "explicitly_supplied_research_observations_or_scenarios",
+            }
+            usage = resource.getrusage(resource.RUSAGE_SELF)
+            result["worker_metrics"] = {
+                "cpu_seconds": usage.ru_utime + usage.ru_stime,
+                "peak_resident_bytes": usage.ru_maxrss * (1 if sys.platform == "darwin" else 1024),
             }
         else:
             raise ValueError("Unsupported fixed research operation")

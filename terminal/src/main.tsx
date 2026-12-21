@@ -31,6 +31,7 @@ const Options = lazy(() => import("./pages/Options"));
 const Workbench = lazy(() => import("./pages/Workbench"));
 const Research = lazy(() => import("./pages/Research"));
 const Testing = lazy(() => import("./pages/Testing"));
+const Quantitative = lazy(() => import("./pages/Quantitative"));
 const routes = [
   ["overview", "Overview", "01"],
   ["markets", "Markets", "02"],
@@ -48,6 +49,7 @@ const routes = [
   ["system", "System health", "14"],
   ["settings", "Settings", "15"],
   ["testing", "Testing & replay", "16"],
+  ["quantitative", "Quantitative laboratory", "17"],
 ] as const;
 function Login() {
   const client = useQueryClient();
@@ -245,6 +247,7 @@ function Terminal() {
     page = <Options context={context} route={route} />;
   else if (route === "backtests") page = <Workbench context={context} />;
   else if (route === "testing") page = <Testing context={context} />;
+  else if (route === "quantitative") page = <Quantitative context={context} />;
   else page = <Research context={context} route={route} />;
   return (
     <div className="app" data-nav={mobileNav ? "open" : "closed"}>
@@ -329,7 +332,7 @@ function Terminal() {
             </button>
           </div>
         </header>
-        <div className="contextbar">
+        <div className="contextbar" role="region" aria-label="Research context">
           <span
             className={
               "environment " +

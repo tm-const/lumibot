@@ -67,5 +67,3 @@ def test_discovery_uses_native_replay_and_preserves_risk_rejections():
     failed = discover(data, denied)
     assert failed["trials"][0]["status"] == "rejected"
     assert failed["state"] == "rejected" and failed["selected_trial"] is None
-
-

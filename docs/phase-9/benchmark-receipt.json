@@ -1,0 +1,178 @@
+{
+  "synthetic_only": true,
+  "execution_eligible": false,
+  "hardware": {
+    "architecture": "arm64",
+    "os": "Darwin",
+    "python": "3.12.16"
+  },
+  "implementation": {
+    "source_id": "b4bb4e2b8f06717798ab38a36419a3ea7f8f7175c49e0993f7c7faf4eccbca1f",
+    "dependencies": {
+      "numpy": "2.4.6",
+      "pandas": "2.3.3",
+      "scipy": "1.18.1",
+      "statsmodels": "0.15.0",
+      "scikit-learn": "1.10.0",
+      "pydantic": "2.14.4",
+      "lumibot": "4.6.132"
+    }
+  },
+  "methodology": "One local CPU run; per-operation first-use imports and caches may contribute; worker includes spawn/import; not a capacity SLA",
+  "dataset": {
+    "events": 155,
+    "daily_bars": 77,
+    "feature_rows": 74,
+    "features": 3,
+    "serialized_bytes": 67234
+  },
+  "timings_ms": {
+    "historical_json_load": 0.4747079947264865,
+    "pit_feature_generation": 1619.142625000677,
+    "model_pipeline_including_features": 355.21645899279974,
+    "inference_one_row_mean_1000_calls": 0.007273666997207329,
+    "allocation": 3.089749996433966,
+    "block_bootstrap_1000x50": 19.478041998809204,
+    "spawned_model_job": 6624.535750001087
+  },
+  "peak_resident_bytes": 270909440,
+  "worker_metrics": {
+    "cpu_seconds": 6.329172,
+    "peak_resident_bytes": 227803136
+  },
+  "model_artifact_bytes": 485,
+  "model_result_bytes": 8376,
+  "synthetic_model_comparison": {
+    "baseline_validation": {
+      "samples": 14,
+      "mae": 0.005410267761595448,
+      "rmse": 0.005923948803561964,
+      "residual_mean": 0.0005312796854809117,
+      "interval_coverage90": null
+    },
+    "trials": [
+      {
+        "trial_id": "4f6801b96abc4fe9c0cf538009c15a7dcafbc28fc264deb4ee785d80655fcda9",
+        "configuration": {
+          "kind": "ridge",
+          "alpha": 1.0,
+          "l1_ratio": 0.5
+        },
+        "training_period": {
+          "usable": 31,
+          "purged_labels": 2,
+          "missing": 0,
+          "start": "2026-09-01T20:00:00+00:00",
+          "end_exclusive": "2026-10-19T20:00:00+00:00"
+        },
+        "validation_period": {
+          "usable": 14,
+          "purged_labels": 2,
+          "missing": 0,
+          "start": "2026-10-19T20:00:00+00:00",
+          "end_exclusive": "2026-11-10T21:00:00+00:00"
+        },
+        "status": "evaluated",
+        "objective": 0.0007027736749617715,
+        "validation": {
+          "samples": 14,
+          "mae": 0.0007027736749617715,
+          "rmse": 0.0007803798320149497,
+          "residual_mean": 0.000282720822079432,
+          "interval_coverage90": null
+        },
+        "duration_seconds": 0.020956624997779727
+      },
+      {
+        "trial_id": "cf3b36d41ace26434c75f2d36f8beb3de6912535df04c1ee7f222535de282da3",
+        "configuration": {
+          "kind": "linear",
+          "alpha": 1.0,
+          "l1_ratio": 0.5
+        },
+        "training_period": {
+          "usable": 31,
+          "purged_labels": 2,
+          "missing": 0,
+          "start": "2026-09-01T20:00:00+00:00",
+          "end_exclusive": "2026-10-19T20:00:00+00:00"
+        },
+        "validation_period": {
+          "usable": 14,
+          "purged_labels": 2,
+          "missing": 0,
+          "start": "2026-10-19T20:00:00+00:00",
+          "end_exclusive": "2026-11-10T21:00:00+00:00"
+        },
+        "status": "evaluated",
+        "objective": 0.0001551267511253344,
+        "validation": {
+          "samples": 14,
+          "mae": 0.0001551267511253344,
+          "rmse": 0.00018134918802566343,
+          "residual_mean": -1.2621421715790994e-05,
+          "interval_coverage90": null
+        },
+        "duration_seconds": 0.0011342500074533746
+      }
+    ],
+    "out_of_sample": {
+      "candidate": {
+        "samples": 12,
+        "mae": 0.00034250276787956,
+        "rmse": 0.00038110233799269045,
+        "residual_mean": 2.0376409387052222e-05,
+        "interval_coverage90": 0.8333333333333334
+      },
+      "baseline": {
+        "samples": 12,
+        "mae": 0.005118346866404252,
+        "rmse": 0.005675217349422664,
+        "residual_mean": 0.0008909219384593594,
+        "interval_coverage90": 0.75
+      },
+      "predictions": [
+        0.007846345996621146,
+        0.006832692517828804,
+        0.0014231846498778413,
+        -0.005103856619701591,
+        -0.00875275795021435,
+        -0.007306093358537704,
+        -0.0016762623721183882,
+        0.004715888645559567,
+        0.008021306901043019,
+        0.006231398273491293,
+        0.000398000905782446,
+        -0.005935277636873902
+      ],
+      "at": [
+        "2026-11-25T21:00:00+00:00",
+        "2026-11-27T18:00:00+00:00",
+        "2026-11-30T21:00:00+00:00",
+        "2026-12-01T21:00:00+00:00",
+        "2026-12-02T21:00:00+00:00",
+        "2026-12-03T21:00:00+00:00",
+        "2026-12-04T21:00:00+00:00",
+        "2026-12-07T21:00:00+00:00",
+        "2026-12-08T21:00:00+00:00",
+        "2026-12-09T21:00:00+00:00",
+        "2026-12-10T21:00:00+00:00",
+        "2026-12-11T21:00:00+00:00"
+      ]
+    },
+    "robustness": {
+      "passed": false,
+      "reasons": [
+        "Independent strategy replay and risk review have not been performed"
+      ]
+    }
+  },
+  "allocation": {
+    "SYNTHETIC_A": 0.8000000059473686,
+    "SYNTHETIC_B": 0.19999999405263139
+  },
+  "limitations": [
+    "Small synthetic data, not market evidence or large-universe qualification",
+    "Sustained utilization, concurrent load, broker interference and GPU not benchmarked"
+  ]
+}

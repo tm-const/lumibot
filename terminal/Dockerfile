@@ -11,7 +11,7 @@ ENV PYTHONUNBUFFERED=1 PYTHON_DOTENV_DISABLED=1 LUMIBOT_DISABLE_DOTENV=1 \
     XDG_CACHE_HOME=/state/cache
 WORKDIR /app
 COPY . /app
-RUN --mount=type=cache,target=/root/.cache/pip pip install . './quant_lab[terminal]'
+RUN --mount=type=cache,target=/root/.cache/pip pip install . './quant_lab[terminal,research]'
 RUN useradd --create-home --uid 10001 researcher && \
     mkdir -p /state && chown -R researcher:researcher /state
 COPY --from=frontend /build/dist /app/terminal/dist

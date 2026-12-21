@@ -38,6 +38,7 @@ export interface WorkspaceItem {
   tags: string[];
   archived: boolean;
   payload?: Record<string, unknown>;
+  retention_protected?: boolean;
 }
 export interface Job {
   id: string;

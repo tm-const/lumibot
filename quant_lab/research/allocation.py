@@ -17,7 +17,7 @@ class AllocationRequest(Record):
     availability_times: tuple[AwareDatetime, ...]
     training_end: AwareDatetime
     sectors: tuple[str, ...]
-    sector_caps: dict[str, float]
+    sector_caps: dict[str, float] = Field(min_length=1, max_length=20)
     previous_weights: tuple[float, ...]
     minimum_weights: tuple[float, ...]
     maximum_weights: tuple[float, ...]
