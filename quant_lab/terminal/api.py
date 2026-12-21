@@ -678,7 +678,7 @@ def create_app(config: TerminalConfig):
         user = authorize(request)
         item = store.item(item_id, user)
         if store.check_retained_item(item_id):
-            raise HTTPException(403, "Ranking snapshots cannot be exported")
+            raise HTTPException(403, "Retained research snapshots cannot be exported")
         if item["kind"] == "research":
             result = BacktestResult.model_validate(item["payload"])
             if result.data_export_policy == "local_only":
@@ -722,6 +722,9 @@ def create_app(config: TerminalConfig):
     from quant_lab.terminal.research_ai import install_research
 
     install_research(app, envelope)
+    from quant_lab.terminal.quantitative import install_quantitative
+
+    install_quantitative(app, envelope)
     if config.frontend_dir.is_dir():
         assets = config.frontend_dir / "assets"
         if assets.is_dir():

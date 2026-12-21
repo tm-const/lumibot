@@ -6,7 +6,7 @@ import re
 import socket
 import threading
 import time
-from datetime import timedelta
+from datetime import UTC, timedelta
 from uuid import uuid4
 
 from fastapi import HTTPException, Request
@@ -21,17 +21,36 @@ from quant_lab.risk.engine import RiskEngine
 from quant_lab.strategies.selection import recommend
 from quant_lab.terminal.reporting import quantstats_report
 from quant_lab.terminal.schemas import (
+    AllocationJob,
     BacktestJob,
+    DiscoveryJob,
+    DriftJob,
+    FactorJob,
+    FeatureJob,
     JobRequest,
+    MLJob,
     MonteCarloJob,
+    OptionsComparisonJob,
     RankJob,
     ReportJob,
+    StatisticsJob,
+    StressJob,
+    TemporalJob,
     WalkForwardJob,
 )
 from quant_lab.terminal.security import authorize
 from quant_lab.terminal.storage import utcnow
 
 ADAPTER = TypeAdapter(JobRequest)
+DATASET_RESEARCH = (
+    FeatureJob,
+    MLJob,
+    DiscoveryJob,
+    StatisticsJob,
+    TemporalJob,
+    DriftJob,
+    OptionsComparisonJob,
+)
 
 
 def _worker(pipe, request, payload, timeout):
@@ -80,6 +99,17 @@ def _worker(pipe, request, payload, timeout):
                 else None
             )
             result, artifact = quantstats_report(backtest, benchmark, html=True)
+        elif isinstance(job, (DATASET_RESEARCH + (AllocationJob, FactorJob, StressJob))):
+            result = _quantitative_worker(job, payload)
+            from quant_lab.research.provenance import quantitative_identity
+
+            result["research_provenance"] = {
+                **quantitative_identity(),
+                "request_id": fingerprint(job),
+                "data_basis": "retained_dataset"
+                if isinstance(job, DATASET_RESEARCH)
+                else "explicitly_supplied_research_observations_or_scenarios",
+            }
         else:
             raise ValueError("Unsupported fixed research operation")
         wire = {"ok": True, "result": result, "artifact": artifact}
@@ -99,6 +129,108 @@ def _worker(pipe, request, payload, timeout):
         )
     finally:
         pipe.close()
+
+
+def _quantitative_worker(job, payload):
+    from quant_lab.research.allocation import allocate
+    from quant_lab.research.datasets import build_features, build_labels, feature_summary
+    from quant_lab.research.discovery import discover
+    from quant_lab.research.factors import factor_research
+    from quant_lab.research.ml import run_ml
+    from quant_lab.research.monitoring import model_diagnostics
+    from quant_lab.research.regimes import RegimeObservation, RegimeStudy, compare_regimes
+    from quant_lab.research.statistics import (
+        ForecastRequest,
+        StatisticalRequest,
+        statistical_research,
+        temporal_baselines,
+    )
+
+    if isinstance(job, AllocationJob):
+        return allocate(job.request)
+    if isinstance(job, FactorJob):
+        return factor_research(job.request)
+    if isinstance(job, StressJob):
+        from quant_lab.terminal.services import scenario
+
+        return scenario(job.request)
+    data = HistoricalDataset.model_validate(payload["dataset"])
+    if isinstance(job, OptionsComparisonJob):
+        from quant_lab.terminal.quantitative import options_research
+
+        return options_research(data, job)
+    if isinstance(job, MLJob):
+        return run_ml(data, job.plan)
+    if isinstance(job, DiscoveryJob):
+        return discover(data, job.plan)
+    if isinstance(job, DriftJob):
+        return model_diagnostics(
+            payload["model"],
+            data,
+            job.features,
+            mean_shift=job.maximum_standardized_mean_shift,
+            missing_fraction=job.maximum_missing_fraction,
+            age_days=job.maximum_training_age_days,
+        )
+    frame = build_features(data, job.config if isinstance(job, FeatureJob) else job.features)
+    if isinstance(job, FeatureJob):
+        return {
+            "frame": frame.model_dump(mode="json"),
+            "frame_id": frame.frame_id,
+            "summary": feature_summary(frame),
+            "labels": build_labels(data, frame, job.label) if job.label else None,
+            "execution_eligible": False,
+        }
+    if any(any(v is None for v in r.values) for r in frame.rows):
+        raise ValueError("Statistical/temporal research requires complete declared inputs")
+    if isinstance(job, StatisticsJob):
+        return {
+            "feature_frame_id": frame.frame_id,
+            "statistics": statistical_research(
+                StatisticalRequest(
+                    x=tuple(r.values[0] for r in frame.rows),
+                    y=tuple(r.values[1] for r in frame.rows)
+                    if len(frame.config.features) == 2
+                    else None,
+                    seed=job.seed,
+                    block_length=job.block_length,
+                    hac_lags=job.hac_lags,
+                    bootstrap_samples=job.bootstrap_samples,
+                )
+            ),
+        }
+    if isinstance(job, TemporalJob):
+        values = tuple(r.values[0] for r in frame.rows)
+        forecast = temporal_baselines(
+            ForecastRequest(
+                returns=values[: job.training_observations],
+                ar_lags=job.ar_lags,
+                steps=job.steps,
+                ewma_decay=job.ewma_decay,
+                periods_per_year=job.features.periods_per_year,
+            )
+        )
+        regimes = compare_regimes(
+            RegimeStudy(
+                observations=tuple(
+                    RegimeObservation(
+                        at=r.at, available_at=r.feature_available_at, simple_return=r.values[0]
+                    )
+                    for r in frame.rows
+                ),
+                training_observations=job.training_observations,
+                window=job.window,
+                clusters=job.clusters,
+                seed=job.seed,
+            )
+        )
+        return {
+            "forecast_training_prefix_only": forecast,
+            "regimes": regimes,
+            "feature_frame_id": frame.frame_id,
+            "execution_eligible": False,
+        }
+    raise ValueError("Unsupported fixed quantitative operation")
 
 
 class JobRunner:
@@ -161,9 +293,14 @@ class JobRunner:
             request = json.loads(wire)
             job = ADAPTER.validate_python(request)
             payload = {}
-            if isinstance(job, BacktestJob):
+            if isinstance(job, (BacktestJob, *DATASET_RESEARCH)):
                 dataset = self.store.dataset(job.dataset_id, user)
                 payload["dataset"] = dataset.model_dump(mode="json")
+            if isinstance(job, DriftJob):
+                model = self.store.job(job.model_id, user)
+                if model["operation"] != "model_training" or model["status"] != "succeeded":
+                    raise ValueError("Completed owned model experiment required")
+                payload["model"] = model["result"]
             if isinstance(job, ReportJob):
                 backtest = self.store.job(job.backtest_job_id, user)
                 if backtest["status"] != "succeeded" or backtest["operation"] != "backtest":
@@ -266,6 +403,18 @@ class JobRunner:
             elif current[0] or current[1] in {"canceling", "canceled"}:
                 status, result, error = "canceled", None, "Job canceled without publishing a result"
             if status == "succeeded":
+                exposure = db.execute(
+                    "SELECT reused,start_at,end_at FROM research_holdouts WHERE job_id=?", (key,)
+                ).fetchone()
+                if exposure:
+                    result["holdout_exposure"] = {
+                        "reused": bool(exposure[0]),
+                        "start": exposure[1],
+                        "end": exposure[2],
+                        "qualification": "previously_exposed"
+                        if exposure[0]
+                        else "first_recorded_access",
+                    }
                 item = uuid4().hex
                 db.execute(
                     "INSERT INTO workspace VALUES(?,?,?,?,?,?,?,?)",
@@ -316,6 +465,18 @@ def create_job(store, config, user, body, idempotency):
             or len(data.events) > 30000
         ):
             raise HTTPException(422, "Backtest exceeds this terminal's bounded research envelope")
+    if isinstance(body, DATASET_RESEARCH):
+        data = store.dataset(body.dataset_id, user)
+        if len(data.events) > 30000:
+            raise HTTPException(422, "Dataset exceeds the bounded research envelope")
+    if isinstance(body, StatisticsJob) and len(body.features.features) > 2:
+        raise HTTPException(422, "Statistics requires one or two declared features")
+    if isinstance(body, TemporalJob) and body.features.features != ("return_1",):
+        raise HTTPException(422, "Temporal comparison requires explicitly declared simple returns")
+    if isinstance(body, DriftJob):
+        model = store.job(body.model_id, user)
+        if model["operation"] != "model_training" or model["status"] != "succeeded":
+            raise HTTPException(422, "Completed owned model required")
     if isinstance(body, WalkForwardJob):
         from math import prod
 
@@ -361,7 +522,32 @@ def create_job(store, config, user, body, idempotency):
                     utcnow().isoformat(),
                 ),
             )
-            if isinstance(body, RankJob):
+            if isinstance(body, (MLJob, DiscoveryJob)) and body.plan.evaluate_test:
+                if isinstance(body, MLJob):
+                    start, end = body.plan.split.calibration_end, body.plan.split.test_end
+                else:
+                    start, end = body.plan.fold.validation_end, body.plan.fold.test_end
+                start, end = (v.astimezone(UTC).isoformat() for v in (start, end))
+                symbol = body.plan.features.symbol
+                reused = (
+                    db.execute(
+                        "SELECT 1 FROM research_holdouts WHERE owner=? AND symbol=? "
+                        "AND start_at<? AND end_at>? LIMIT 1",
+                        (user["user_id"], symbol, end, start),
+                    ).fetchone()
+                    is not None
+                )
+                if reused and not body.plan.acknowledge_reused_holdout:
+                    raise HTTPException(
+                        409,
+                        "Final test overlaps a previously reserved holdout; "
+                        "explicitly acknowledge that it is no longer untouched",
+                    )
+                db.execute(
+                    "INSERT INTO research_holdouts VALUES(?,?,?,?,?,?,?)",
+                    (key, user["user_id"], symbol, start, end, body.dataset_id, int(reused)),
+                )
+            if isinstance(body, (RankJob, AllocationJob, FactorJob, StressJob)):
                 db.execute(
                     "INSERT INTO job_retention VALUES(?,?,NULL)",
                     (
@@ -369,6 +555,19 @@ def create_job(store, config, user, body, idempotency):
                         (utcnow() + timedelta(hours=body.retention_hours)).isoformat(),
                     ),
                 )
+            elif isinstance(body, DATASET_RESEARCH):
+                expires = db.execute(
+                    "SELECT expires_at FROM datasets WHERE id=?", (body.dataset_id,)
+                ).fetchone()[0]
+                if isinstance(body, DriftJob):
+                    parent = db.execute(
+                        "SELECT expires_at FROM job_retention WHERE job_id=?", (body.model_id,)
+                    ).fetchone()
+                    if parent:
+                        expires = min(expires, parent[0])
+                if expires <= utcnow().isoformat():
+                    raise HTTPException(409, "Source retention has expired")
+                db.execute("INSERT INTO job_retention VALUES(?,?,NULL)", (key, expires))
     return store.job(key, user)
 
 

@@ -448,3 +448,24 @@ def build_labels(data: HistoricalDataset, frame: FeatureFrame, config: LabelConf
         "cost_convention": "round-trip cost/slippage basis points deducted once from simple return",
         "execution_eligible": False,
     }
+
+
+def feature_summary(frame: FeatureFrame):
+    columns = []
+    for index, name in enumerate(frame.config.features):
+        values = [r.values[index] for r in frame.rows if r.values[index] is not None]
+        columns.append(
+            {
+                "feature": name,
+                "observations": len(frame.rows),
+                "missing": len(frame.rows) - len(values),
+                "mean": float(np.mean(values)) if values else None,
+                "std": float(np.std(values, ddof=1)) if len(values) > 1 else None,
+                "minimum": min(values) if values else None,
+                "maximum": max(values) if values else None,
+            }
+        )
+    return {
+        "columns": columns,
+        "methodology": "Available-value summaries; missing counts retained; no imputation",
+    }

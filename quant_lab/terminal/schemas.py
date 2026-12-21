@@ -19,6 +19,11 @@ from quant_lab.execution.domain import (
 )
 from quant_lab.models.pricing.european import ModelInputs
 from quant_lab.models.regime_detection.rules import RegimeConfig
+from quant_lab.research.allocation import AllocationRequest
+from quant_lab.research.datasets import FeatureConfig, LabelConfig
+from quant_lab.research.discovery import DiscoveryPlan
+from quant_lab.research.factors import FactorRequest
+from quant_lab.research.ml import MLPlan
 from quant_lab.strategies.construction import StrategyProposal
 
 Identifier = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,128}$")]
@@ -135,8 +140,102 @@ class RankJob(Record):
     retention_hours: float = Field(gt=0, le=168)
 
 
+class FeatureJob(Record):
+    operation: Literal["features"]
+    dataset_id: Identifier
+    config: FeatureConfig
+    label: LabelConfig | None = None
+
+
+class MLJob(Record):
+    operation: Literal["model_training"]
+    dataset_id: Identifier
+    plan: MLPlan
+
+
+class DiscoveryJob(Record):
+    operation: Literal["strategy_discovery"]
+    dataset_id: Identifier
+    plan: DiscoveryPlan
+
+
+class StatisticsJob(Record):
+    operation: Literal["statistics"]
+    dataset_id: Identifier
+    features: FeatureConfig
+    seed: int = Field(ge=0, le=2**32 - 1, strict=True)
+    block_length: int = Field(ge=2, le=100)
+    hac_lags: int = Field(ge=0, le=30)
+    bootstrap_samples: int = Field(default=300, ge=100, le=2000)
+
+
+class TemporalJob(Record):
+    operation: Literal["temporal_research"]
+    dataset_id: Identifier
+    features: FeatureConfig
+    ar_lags: int = Field(ge=1, le=5)
+    steps: int = Field(ge=1, le=20)
+    ewma_decay: float = Field(gt=0, lt=1)
+    training_observations: int = Field(ge=40, le=400)
+    window: int = Field(ge=5, le=30)
+    clusters: int = Field(ge=2, le=3)
+    seed: int = Field(ge=0, le=2**32 - 1, strict=True)
+
+
+class FactorJob(Record):
+    operation: Literal["factor_research"]
+    request: FactorRequest
+    retention_hours: float = Field(gt=0, le=168)
+
+
+class AllocationJob(Record):
+    operation: Literal["portfolio_optimization"]
+    request: AllocationRequest
+    retention_hours: float = Field(gt=0, le=168)
+
+
+class DriftJob(Record):
+    operation: Literal["model_monitoring"]
+    model_id: Identifier
+    dataset_id: Identifier
+    features: FeatureConfig
+    maximum_standardized_mean_shift: float = Field(gt=0, le=20)
+    maximum_missing_fraction: float = Field(ge=0, le=1)
+    maximum_training_age_days: int = Field(ge=1, le=3650)
+
+
+class OptionsComparisonJob(Record):
+    operation: Literal["options_research"]
+    dataset_id: Identifier
+    requests: tuple[BuildRequest, ...] = Field(min_length=1, max_length=20)
+    minimum_open_interest: int = Field(ge=0)
+    minimum_volume: int = Field(ge=0)
+    maximum_spread_fraction: float = Field(gt=0, le=1)
+    risk_limits: RiskLimits | None
+
+
+class StressJob(Record):
+    operation: Literal["stress_research"]
+    request: ScenarioRequest
+    retention_hours: float = Field(gt=0, le=168)
+
+
 JobRequest = Annotated[
-    BacktestJob | MonteCarloJob | WalkForwardJob | ReportJob | RankJob,
+    BacktestJob
+    | MonteCarloJob
+    | WalkForwardJob
+    | ReportJob
+    | RankJob
+    | FeatureJob
+    | MLJob
+    | DiscoveryJob
+    | StatisticsJob
+    | TemporalJob
+    | FactorJob
+    | AllocationJob
+    | DriftJob
+    | OptionsComparisonJob
+    | StressJob,
     Field(discriminator="operation"),
 ]
 

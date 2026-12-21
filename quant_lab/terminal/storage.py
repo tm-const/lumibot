@@ -53,6 +53,13 @@ class TerminalStore:
                   id TEXT PRIMARY KEY, owner TEXT, content BLOB, mime TEXT, title TEXT);
                 CREATE TABLE IF NOT EXISTS job_retention(
                   job_id TEXT PRIMARY KEY, expires_at TEXT, workspace_id TEXT);
+                CREATE TABLE IF NOT EXISTS research_holdouts(
+                  job_id TEXT PRIMARY KEY, owner TEXT, symbol TEXT, start_at TEXT,
+                  end_at TEXT, dataset_id TEXT, reused INTEGER);
+                CREATE TABLE IF NOT EXISTS model_reviews(
+                  job_id TEXT PRIMARY KEY, state TEXT, reviewer TEXT, at TEXT, note TEXT);
+                CREATE TABLE IF NOT EXISTS model_review_events(
+                  id TEXT PRIMARY KEY, job_id TEXT, state TEXT, reviewer TEXT, at TEXT, note TEXT);
                 CREATE TABLE IF NOT EXISTS audit(
                   id TEXT PRIMARY KEY, at TEXT, user_id TEXT, action TEXT,
                   resource TEXT, request_id TEXT, outcome TEXT);
@@ -110,6 +117,8 @@ class TerminalStore:
                     (now.isoformat(),),
                 ).fetchall()
                 for key, item in expired:
+                    db.execute("DELETE FROM model_reviews WHERE job_id=?", (key,))
+                    db.execute("DELETE FROM model_review_events WHERE job_id=?", (key,))
                     db.execute("DELETE FROM workspace WHERE id=?", (item,))
                     db.execute(
                         "UPDATE jobs SET status='expired',request='{}',result=NULL,"
@@ -298,7 +307,7 @@ class TerminalStore:
         return result
 
     def item(self, key, user):
-        self.check_retained_item(key)
+        protected = self.check_retained_item(key)
         with self.connection() as db:
             row = db.execute(
                 "SELECT owner,payload,kind,title,tags,archived FROM workspace WHERE id=?", (key,)
@@ -313,6 +322,7 @@ class TerminalStore:
             "title": row[3],
             "tags": json.loads(row[4]),
             "archived": bool(row[5]),
+            "retention_protected": protected,
         }
 
     def archive(self, key, user, archived):

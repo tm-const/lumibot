@@ -2,6 +2,8 @@
 
 from datetime import timedelta
 
+from quant_lab.research.datasets import FeatureConfig
+
 
 def test_discovery_uses_native_replay_and_preserves_risk_rejections():
     from quant_lab.backtests.examples import example_dataset, example_order, example_policy
