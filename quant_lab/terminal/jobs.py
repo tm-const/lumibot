@@ -2,12 +2,14 @@
 
 import json
 import multiprocessing
+import os
 import re
 import socket
 import sys
 import threading
 import time
 from datetime import UTC, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import HTTPException, Request
@@ -55,6 +57,28 @@ DATASET_RESEARCH = (
 
 
 def _worker(pipe, request, payload, timeout):
+    permitted = {
+        "PATH",
+        "LANG",
+        "LC_ALL",
+        "TZ",
+        "PYTHON_DOTENV_DISABLED",
+        "LUMIBOT_DISABLE_DOTENV",
+        "LUMIBOT_CACHE_FOLDER",
+        "MPLCONFIGDIR",
+        "XDG_CACHE_HOME",
+        "OPENBLAS_NUM_THREADS",
+        "OMP_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+    }
+    clean = {k: v for k, v in os.environ.items() if k in permitted}
+    home = Path(clean.get("LUMIBOT_CACHE_FOLDER", ".cache/lumibot")).parent / "worker-home"
+    home.mkdir(parents=True, exist_ok=True, mode=0o700)
+    clean["HOME"] = str(home)
+    os.environ.clear()
+    os.environ.update(clean)
+
     def blocked(*args, **kwargs):
         raise RuntimeError("Research workers cannot contact network services")
 
@@ -245,12 +269,40 @@ class JobRunner:
         self.stop = threading.Event()
         self.thread = None
         self.process = None
+        self.lease = None
+        self.instance = uuid4().hex
+        self.last_heartbeat = 0.0
+        self.last_schedule_tick = 0.0
+
+    def heartbeat(self, state="idle", active_job=None, *, force=False):
+        if not force and time.monotonic() - self.last_heartbeat < 2:
+            return
+        with self.store.connection() as db:
+            prior = db.execute(
+                "SELECT instance FROM worker_health WHERE name='research'"
+            ).fetchone()
+            owned = self.lease is not None and self.lease.fd is not None
+            if prior and prior[0] != self.instance and not owned:
+                return
+            db.execute(
+                "INSERT INTO worker_health VALUES('research',?,?,?,?,NULL) "
+                "ON CONFLICT(name) DO UPDATE SET instance=excluded.instance,state=excluded.state,"
+                "heartbeat_at=excluded.heartbeat_at,active_job=excluded.active_job,error_category=NULL",
+                (self.instance, state, utcnow().isoformat(), active_job),
+            )
+        self.last_heartbeat = time.monotonic()
 
     @property
     def running(self):
         return self.thread is not None and self.thread.is_alive()
 
     def start(self):
+        if self.running:
+            return
+        from quant_lab.operations.locks import StateLease
+
+        self.lease = StateLease(self.store.directory, "research-worker")
+        self.lease.__enter__()
         with self.store.connection() as db:
             db.execute(
                 "UPDATE jobs SET status='interrupted',error='Server restarted; "
@@ -258,6 +310,7 @@ class JobRunner:
                 "WHERE status IN ('running','canceling')",
                 (utcnow().isoformat(),),
             )
+        self.heartbeat(force=True)
         self.thread = threading.Thread(target=self._loop, name="quant-research-worker", daemon=True)
         self.thread.start()
 
@@ -270,11 +323,21 @@ class JobRunner:
         if self.process and self.process.is_alive():
             self.process.kill()
             self.process.join(timeout=1)
+        self.heartbeat("stopped", force=True)
+        if self.lease:
+            self.lease.__exit__()
+            self.lease = None
 
     def _loop(self):
         while not self.stop.is_set():
             try:
+                self.heartbeat()
                 self.store.purge_expired()
+                if time.monotonic() - self.last_schedule_tick >= 1:
+                    from quant_lab.operations.scheduling import tick
+
+                    tick(self.store, self.config)
+                    self.last_schedule_tick = time.monotonic()
                 if not self.run_one():
                     self.stop.wait(0.1)
             except Exception:
@@ -283,9 +346,14 @@ class JobRunner:
     def run_one(self):
         with self.store.connection() as db:
             db.execute("BEGIN IMMEDIATE")
+            paused = db.execute(
+                "SELECT value FROM operation_settings WHERE name='research_paused'"
+            ).fetchone()
+            if paused and paused[0] == "true":
+                return False
             row = db.execute(
                 "SELECT id,owner,request FROM jobs WHERE status='queued' ORDER BY "
-                "created_at LIMIT 1"
+                "priority DESC,created_at,id LIMIT 1"
             ).fetchone()
             if row is None:
                 return False
@@ -295,6 +363,7 @@ class JobRunner:
                 (utcnow().isoformat(), key),
             )
         user = {"user_id": owner, "role": owner}
+        self.heartbeat("running", key, force=True)
         try:
             request = json.loads(wire)
             job = ADAPTER.validate_python(request)
@@ -330,6 +399,7 @@ class JobRunner:
             message = None
             status = None
             while True:
+                self.heartbeat("running", key)
                 self.store.purge_expired()
                 with self.store.connection() as db:
                     cancel = db.execute(
@@ -390,6 +460,7 @@ class JobRunner:
             )
         finally:
             self.process = None
+            self.heartbeat(force=True)
         return True
 
     def _finish(self, key, status, result, error, *, owner=None, operation=None):
@@ -450,7 +521,11 @@ class JobRunner:
         return status == "succeeded"
 
 
-def create_job(store, config, user, body, idempotency):
+def create_job(store, config, user, body, idempotency, *, priority=0):
+    if type(priority) is not int or not 0 <= priority <= 9:
+        raise HTTPException(422, "Priority must be between 0 and 9")
+    if priority and user["role"] != "admin":
+        raise HTTPException(403, "Administrator permission required for elevated priority")
     if not idempotency or not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", idempotency):
         raise HTTPException(422, "An explicit 8–80 character idempotency key is required")
     body = ADAPTER.validate_python(body.model_dump(mode="json"))
@@ -495,7 +570,7 @@ def create_job(store, config, user, body, idempotency):
     if isinstance(body, ReportJob):
         store.job(body.backtest_job_id, user)
     wire = body.model_dump(mode="json")
-    digest = fingerprint(wire)
+    digest = fingerprint(wire if priority == 0 else {"request": wire, "priority": priority})
     with store.connection() as db:
         db.execute("BEGIN IMMEDIATE")
         old = db.execute(
@@ -507,6 +582,11 @@ def create_job(store, config, user, body, idempotency):
                 raise HTTPException(409, "Idempotency key belongs to a different request")
             key = old[0]
         else:
+            paused = db.execute(
+                "SELECT value FROM operation_settings WHERE name='research_paused'"
+            ).fetchone()
+            if paused and paused[0] == "true":
+                raise HTTPException(409, "Research queue is administratively paused")
             count = db.execute(
                 "SELECT count(*) FROM jobs WHERE status IN ('queued','running','canceling')"
             ).fetchone()[0]
@@ -528,6 +608,7 @@ def create_job(store, config, user, body, idempotency):
                     utcnow().isoformat(),
                 ),
             )
+            db.execute("UPDATE jobs SET priority=? WHERE id=?", (priority, key))
             if isinstance(body, (MLJob, DiscoveryJob)) and body.plan.evaluate_test:
                 if isinstance(body, MLJob):
                     start, end = body.plan.split.calibration_end, body.plan.split.test_end
@@ -578,8 +659,12 @@ def create_job(store, config, user, body, idempotency):
 
 
 def install_job_routes(app, envelope):
+    from typing import Annotated
+
+    from fastapi import Query
+
     @app.post("/api/v1/jobs", response_model=None, status_code=202)
-    def submit(body: JobRequest, request: Request):
+    def submit(body: JobRequest, request: Request, priority: Annotated[int, Query(ge=0, le=9)] = 0):
         user = authorize(request, write=True)
         return envelope(
             request,
@@ -589,6 +674,7 @@ def install_job_routes(app, envelope):
                 user,
                 body,
                 request.headers.get("idempotency-key"),
+                priority=priority,
             ),
         )
 

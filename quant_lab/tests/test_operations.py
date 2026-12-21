@@ -113,3 +113,81 @@ def test_filelock_existing_auth_api_remains_compatible(tmp_path):
             FileLock(path, mode=0o600, timeout=0).acquire()
     with FileLock(path, mode=0o600, timeout=1):
         pass
+
+
+def test_migration_preserves_legacy_records_and_has_stable_receipt(tmp_path):
+    from quant_lab.terminal.storage import BASELINE_SCHEMA
+
+    path = tmp_path / "terminal.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.executescript(BASELINE_SCHEMA)
+        db.execute(
+            "INSERT INTO workspace VALUES(?,?,?,?,?,?,?,?)",
+            ("legacy", "admin", "note", "Synthetic old note", "[]", 0, '{"value":1}', "2026-01-01"),
+        )
+    store = TerminalStore(tmp_path)
+    with store.connection() as db:
+        assert db.execute("SELECT version FROM schema_version").fetchall() == [(2,)]
+        assert (
+            db.execute("SELECT payload FROM workspace WHERE id='legacy'").fetchone()[0]
+            == '{"value":1}'
+        )
+        assert len(db.execute("SELECT * FROM schema_migrations").fetchall()) == 1
+    reopened = TerminalStore(tmp_path)
+    with reopened.connection() as db:
+        assert db.execute("SELECT count(*) FROM workspace").fetchone()[0] == 1
+        assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+
+
+def test_process_leases_refuse_competing_owners_and_release_cleanly(tmp_path):
+    from quant_lab.operations.locks import StateLease
+
+    with StateLease(tmp_path):
+        with pytest.raises(RuntimeError, match="another process"):
+            with StateLease(tmp_path):
+                pass
+    with StateLease(tmp_path):
+        pass
+
+
+def schedule_spec(**updates):
+    from quant_lab.operations.scheduling import ScheduleInput
+
+    body = {
+        "operation": "features",
+        "dataset_id": "synthetic-history",
+        "config": {
+            "symbol": "SYNTH",
+            "timestamps": ["2026-01-02T21:00:00Z"],
+            "features": ["close"],
+            "interval_seconds": 86400,
+            "periods_per_year": 252,
+            "maximum_bar_age_seconds": 86400,
+            "maximum_quote_age_seconds": 60,
+        },
+    }
+    return ScheduleInput(
+        title="Synthetic calendar research",
+        request=body,
+        wall_time="02:30",
+        market_sessions_only=False,
+        **updates,
+    )
+
+
+def test_schedule_dst_nonexistent_fold_and_research_only():
+    from datetime import UTC, datetime
+
+    from quant_lab.operations.scheduling import ScheduleInput, next_occurrence
+
+    spec = schedule_spec()
+    spring = next_occurrence(spec, datetime(2026, 3, 8, 5, tzinfo=UTC))
+    assert spring.isoformat() == "2026-03-09T06:30:00+00:00"
+    fall = spec.model_copy(update={"wall_time": "01:30"})
+    first = next_occurrence(fall, datetime(2026, 11, 1, 4, tzinfo=UTC))
+    assert first.isoformat() == "2026-11-01T05:30:00+00:00"
+    assert next_occurrence(fall, first).date().day == 2
+    with pytest.raises(ValidationError):
+        ScheduleInput.model_validate(
+            {**spec.model_dump(), "request": {"operation": "submit_order"}}
+        )

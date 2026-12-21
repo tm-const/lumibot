@@ -44,11 +44,17 @@ def main():
     )
     import uvicorn
 
+    from quant_lab.operations.locks import StateLease
     from quant_lab.terminal.api import create_app
 
-    uvicorn.run(
-        create_app(config), host=args.host, port=args.port, proxy_headers=False, access_log=False
-    )
+    with StateLease(args.state_dir):
+        uvicorn.run(
+            create_app(config),
+            host=args.host,
+            port=args.port,
+            proxy_headers=False,
+            access_log=False,
+        )
 
 
 if __name__ == "__main__":

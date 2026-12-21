@@ -13,35 +13,9 @@ from uuid import uuid4
 from quant_lab.data.processing.history import HistoricalCache, HistoricalDataset
 from quant_lab.data.storage.local import MarketStore
 from quant_lab.execution.domain import canonical, fingerprint
+from quant_lab.terminal.migrations import initialize
 
-
-def utcnow():
-    return datetime.now(UTC)
-
-
-class TerminalStore:
-    def __init__(self, directory: Path):
-        self.directory = directory
-        if directory.is_symlink():
-            raise ValueError("State directory must not be a symbolic link")
-        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-        directory.chmod(0o700)
-        self.path = directory / "terminal.sqlite3"
-        self.market_path = directory / "research.duckdb"
-        for path in (self.path, self.market_path):
-            if path.is_symlink():
-                raise ValueError("State files must not be symbolic links")
-        self.path.touch(mode=0o600, exist_ok=True)
-        self.path.chmod(0o600)
-        self.market_lock = threading.RLock()
-        self.maintenance_lock = threading.Lock()
-        self.next_maintenance = 0.0
-        self.evidence_maintenance = None
-        with self.connection() as db:
-            table = db.execute("SELECT 1 FROM sqlite_master WHERE name='schema_version'").fetchone()
-            if table and db.execute("SELECT version FROM schema_version").fetchall() != [(1,)]:
-                raise ValueError("Unsupported terminal database schema")
-            db.executescript("""
+BASELINE_SCHEMA = """
                 PRAGMA journal_mode=WAL;
                 CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY);
                 INSERT OR IGNORE INTO schema_version VALUES(1);
@@ -74,22 +48,51 @@ class TerminalStore:
                 CREATE TABLE IF NOT EXISTS audit(
                   id TEXT PRIMARY KEY, at TEXT, user_id TEXT, action TEXT,
                   resource TEXT, request_id TEXT, outcome TEXT);
-            """)
-            if db.execute("SELECT version FROM schema_version").fetchall() != [(1,)]:
-                raise ValueError("Unsupported terminal database schema")
+            """
+
+
+def utcnow():
+    return datetime.now(UTC)
+
+
+class TerminalStore:
+    def __init__(self, directory: Path):
+        self.directory = directory
+        if directory.is_symlink():
+            raise ValueError("State directory must not be a symbolic link")
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        directory.chmod(0o700)
+        self.path = directory / "terminal.sqlite3"
+        self.market_path = directory / "research.duckdb"
+        for path in (self.path, self.market_path):
+            if path.is_symlink():
+                raise ValueError("State files must not be symbolic links")
+        self.path.touch(mode=0o600, exist_ok=True)
+        self.path.chmod(0o600)
+        self.market_lock = threading.RLock()
+        self.operation_lock = self.market_lock
+        self.maintenance_lock = threading.Lock()
+        self.next_maintenance = 0.0
+        self.evidence_maintenance = None
+        with self.connection() as db:
+            initialize(
+                db,
+                BASELINE_SCHEMA,
+            )
         self.path.chmod(0o600)
 
     @contextmanager
     def connection(self):
-        db = sqlite3.connect(self.path, timeout=10)
-        try:
-            yield db
-            db.commit()
-        except Exception:
-            db.rollback()
-            raise
-        finally:
-            db.close()
+        with self.operation_lock:
+            db = sqlite3.connect(self.path, timeout=10)
+            try:
+                yield db
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+            finally:
+                db.close()
 
     def bind(self, environment, auth_revision):
         with self.connection() as db:
@@ -138,6 +141,10 @@ class TerminalStore:
                         (key,),
                     )
                 db.execute("DELETE FROM sessions WHERE expires_at<=?", (now.isoformat(),))
+                db.execute(
+                    "UPDATE research_schedules SET enabled=0,request='{}' WHERE expires_at<=?",
+                    (now.isoformat(),),
+                )
             with self.market_lock:
                 market = MarketStore(self.market_path)
                 try:

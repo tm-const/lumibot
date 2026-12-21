@@ -731,6 +731,9 @@ def create_app(config: TerminalConfig):
     from quant_lab.terminal.quantitative import install_quantitative
 
     install_quantitative(app, envelope)
+    from quant_lab.operations.scheduling import install_schedules
+
+    install_schedules(app, envelope)
     if config.frontend_dir.is_dir():
         assets = config.frontend_dir / "assets"
         if assets.is_dir():
