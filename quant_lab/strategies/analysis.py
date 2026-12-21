@@ -22,6 +22,7 @@ from quant_lab.strategies.construction import (
 )
 from quant_lab.strategies.payoff import ZERO_COSTS, PayoffAnalysis, TransactionCosts, analyze_payoff
 from quant_lab.strategies.registry import StrategyDefinition
+from quant_lab.utils.time import elapsed_seconds, utc_instant
 
 
 class VolatilityInput(Record):
@@ -69,7 +70,7 @@ def analyze_strategy(
 ) -> StrategyAnalysis:
     if (
         instrument.symbol != chain.underlying
-        or instrument.provenance.received_at > as_of
+        or utc_instant(instrument.provenance.received_at) > utc_instant(as_of)
         or instrument.provenance.asset_class != AssetClass.EQUITY
     ):
         raise ValueError("Underlying identity or availability mismatch")
@@ -101,13 +102,13 @@ def analyze_strategy(
     spot_ok = (
         spot is not None
         and spot.provenance.event_time is not None
-        and spot.provenance.received_at <= as_of
+        and utc_instant(spot.provenance.received_at) <= utc_instant(as_of)
         and 0
-        <= (as_of - spot.provenance.event_time).total_seconds()
+        <= elapsed_seconds(as_of, spot.provenance.event_time)
         <= assumptions.max_input_age_seconds
     )
     assumptions_ok = (
-        0 <= (as_of - assumptions.observed_at).total_seconds() <= assumptions.max_input_age_seconds
+        0 <= elapsed_seconds(as_of, assumptions.observed_at) <= assumptions.max_input_age_seconds
     )
     for leg in proposal.legs:
         row = leg.observation
@@ -122,9 +123,7 @@ def analyze_strategy(
             not spot_ok
             or not assumptions_ok
             or vol is None
-            or not 0
-            <= (as_of - vol.observed_at).total_seconds()
-            <= assumptions.max_input_age_seconds
+            or not 0 <= elapsed_seconds(as_of, vol.observed_at) <= assumptions.max_input_age_seconds
         ):
             warnings.append(f"Unavailable/stale explicit model input: {row.contract.symbol}")
             continue

@@ -16,6 +16,7 @@ from quant_lab.execution.domain import (
 from quant_lab.portfolio.management import adjusted_lots, exposures, reconcile_positions
 from quant_lab.risk.market import validate_order_data
 from quant_lab.strategies.payoff import TransactionCosts, analyze_payoff
+from quant_lab.utils.time import utc_instant
 
 
 class RiskEngine:
@@ -45,6 +46,7 @@ class RiskEngine:
         market: MarketState,
         now: datetime,
     ) -> RiskAssessment:
+        now = utc_instant(now)
         # Defensively revalidate unchecked model_copy objects and snapshot mutable mappings.
         intent = OrderIntent.model_validate_json(intent.model_dump_json())
         account = AccountState.model_validate_json(account.model_dump_json())

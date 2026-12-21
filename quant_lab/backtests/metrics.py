@@ -4,6 +4,7 @@ import numpy as np
 from pydantic import AwareDatetime, Field, model_validator
 
 from quant_lab.data.models import Record
+from quant_lab.utils.time import elapsed_seconds, utc_instant
 
 
 class EquityPoint(Record):
@@ -40,7 +41,7 @@ class TradeOutcome(Record):
 
     @model_validator(mode="after")
     def ordered(self):
-        if self.closed_at < self.opened_at:
+        if utc_instant(self.closed_at) < utc_instant(self.opened_at):
             raise ValueError("Trade closes before entry")
         return self
 
@@ -48,14 +49,16 @@ class TradeOutcome(Record):
 def performance(
     points: tuple[EquityPoint, ...], trades: tuple[TradeOutcome, ...], cfg: MetricConfig
 ):
-    if len(points) < 2 or any(a.at >= b.at for a, b in zip(points, points[1:], strict=False)):
+    if len(points) < 2 or any(
+        utc_instant(a.at) >= utc_instant(b.at) for a, b in zip(points, points[1:], strict=False)
+    ):
         raise ValueError("At least two strictly ordered positive equity observations required")
-    if any(t.closed_at > points[-1].at for t in trades):
+    if any(utc_instant(t.closed_at) > utc_instant(points[-1].at) for t in trades):
         raise ValueError("Unavailable future trade results")
     values = np.array([p.equity for p in points])
     returns = np.diff(values) / values[:-1]
     n, annual = len(returns), cfg.periods_per_year
-    elapsed_years = (points[-1].at - points[0].at).total_seconds() / (365.25 * 86400)
+    elapsed_years = elapsed_seconds(points[-1].at, points[0].at) / (365.25 * 86400)
     rf = (1 + cfg.annual_risk_free_rate) ** (1 / annual) - 1
     excess = returns - rf
     drawdowns = 1 - values / np.maximum.accumulate(values)

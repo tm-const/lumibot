@@ -45,6 +45,9 @@ class ScanResult(Record):
 
 
 def scan(chain: OptionChain, filters: ScanFilters, as_of: datetime) -> ScanResult:
+    from quant_lab.utils.time import utc_instant
+
+    as_of = utc_instant(as_of)
     if as_of.tzinfo is None or as_of.utcoffset() is None:
         raise ValueError("Scanner requires aware as_of")
     if as_of < chain.provenance.received_at:

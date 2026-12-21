@@ -9,6 +9,7 @@ from pydantic import Field, StrictInt, model_validator
 
 from quant_lab.data.models import AssetClass, OptionChain, OptionObservation, Record
 from quant_lab.data.scanner import ScanFilters, scan
+from quant_lab.utils.time import elapsed_seconds
 
 PositiveInt = Annotated[StrictInt, Field(gt=0)]
 
@@ -141,7 +142,7 @@ def select_candidates(
         if needs_analytics:
             if (
                 row.analytics_time is None
-                or not 0 <= (as_of - row.analytics_time).total_seconds() <= max_analytics_age
+                or not 0 <= elapsed_seconds(as_of, row.analytics_time) <= max_analytics_age
             ):
                 reasons.append("missing_or_stale_analytics_timestamp")
             if target.target_delta is not None and (row.greeks is None or row.greeks.delta is None):

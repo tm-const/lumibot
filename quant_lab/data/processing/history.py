@@ -9,6 +9,7 @@ from pydantic import AwareDatetime, Field, model_validator
 from quant_lab.data.models import OptionContract, Record
 from quant_lab.data.storage.local import MarketStore
 from quant_lab.execution.domain import canonical, fingerprint
+from quant_lab.utils.time import elapsed_seconds, utc_instant
 
 FIELDS = {
     "bar": {"open", "high", "low", "close", "volume"},
@@ -44,10 +45,12 @@ class HistoricalInstrument(Record):
                 or self.contract.symbol != self.symbol
                 or self.contract.underlying != self.underlying
                 or self.contract.expiration != self.expires_at.date()
-                or self.contract.provenance.received_at > self.available_at
+                or utc_instant(self.contract.provenance.received_at)
+                > utc_instant(self.available_at)
                 or (
                     self.contract.provenance.event_time is not None
-                    and self.contract.provenance.event_time > self.available_at
+                    and utc_instant(self.contract.provenance.event_time)
+                    > utc_instant(self.available_at)
                 )
                 or (
                     self.contract.metadata.open_interest_date is not None
@@ -95,7 +98,7 @@ class HistoricalEvent(Record):
 
     @model_validator(mode="after")
     def validate_event(self):
-        if self.available_at < self.event_time:
+        if utc_instant(self.available_at) < utc_instant(self.event_time):
             raise ValueError("Availability must not precede the completed event")
         if not REQUIRED[self.kind] <= self.values.keys() <= FIELDS[self.kind]:
             raise ValueError("Missing or unknown history fields")
@@ -156,15 +159,22 @@ class HistoricalDataset(Record):
         if len(symbols) != len(self.instruments):
             raise ValueError("Duplicate historical instrument")
         keys = [
-            (e.kind, e.symbol, e.event_time, e.available_at, e.bar_interval_seconds)
+            (
+                e.kind,
+                e.symbol,
+                utc_instant(e.event_time),
+                utc_instant(e.available_at),
+                e.bar_interval_seconds,
+            )
             for e in self.events
         ]
         if len(set(keys)) != len(keys):
             raise ValueError("Ambiguous history revisions")
         if any(e.symbol not in symbols and e.kind != "rate" for e in self.events):
             raise ValueError("Undeclared history symbol")
-        if any(e.available_at > self.created_at for e in self.events) or any(
-            i.available_at > self.created_at for i in self.instruments
+        created = utc_instant(self.created_at)
+        if any(utc_instant(e.available_at) > created for e in self.events) or any(
+            utc_instant(i.available_at) > created for i in self.instruments
         ):
             raise ValueError("Dataset contains observations after snapshot creation")
         return self
@@ -174,6 +184,8 @@ class HistoricalDataset(Record):
         return fingerprint(self)
 
     def view(self, as_of: datetime, *, start: datetime | None = None):
+        as_of = utc_instant(as_of)
+        start = utc_instant(start) if start is not None else None
         if as_of.tzinfo is None or (start is not None and (start.tzinfo is None or start > as_of)):
             raise ValueError("Aware ordered history cutoffs required")
         # Revisions are resolved by knowledge time, not today's corrected history.
@@ -183,10 +195,19 @@ class HistoricalDataset(Record):
             if event.available_at <= as_of and event.event_time <= as_of:
                 if event.kind != "rate" and event.symbol not in known:
                     continue
-                key = (event.kind, event.symbol, event.event_time, event.bar_interval_seconds)
-                if key not in latest or latest[key].available_at < event.available_at:
+                key = (
+                    event.kind,
+                    event.symbol,
+                    utc_instant(event.event_time),
+                    event.bar_interval_seconds,
+                )
+                if key not in latest or utc_instant(latest[key].available_at) < utc_instant(
+                    event.available_at
+                ):
                     latest[key] = event
-        events = sorted(latest.values(), key=lambda e: (e.event_time, e.kind, e.symbol))
+        events = sorted(
+            latest.values(), key=lambda e: (utc_instant(e.event_time), e.kind, e.symbol)
+        )
         # Membership before start is retained for correct delisting decisions.
         return HistoricalView(
             as_of=as_of,
@@ -210,9 +231,13 @@ class HistoricalView(Record):
 
     @model_validator(mode="after")
     def point_in_time(self):
-        if any(e.event_time > self.as_of or e.available_at > self.as_of for e in self.events):
+        cutoff = utc_instant(self.as_of)
+        if any(
+            utc_instant(e.event_time) > cutoff or utc_instant(e.available_at) > cutoff
+            for e in self.events
+        ):
             raise ValueError("Future/unavailable events cannot enter a historical view")
-        if any(i.available_at > self.as_of for i in self.instruments):
+        if any(utc_instant(i.available_at) > cutoff for i in self.instruments):
             raise ValueError("Future instrument metadata cannot enter a historical view")
         return self
 
@@ -229,7 +254,7 @@ class HistoricalView(Record):
         rows = self.series(kind, symbol)
         row = rows[-1] if rows else None
         if row is not None and max_age_seconds is not None:
-            if (self.as_of - row.event_time).total_seconds() > max_age_seconds:
+            if elapsed_seconds(self.as_of, row.event_time) > max_age_seconds:
                 return None
         return row
 

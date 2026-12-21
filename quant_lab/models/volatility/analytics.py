@@ -7,6 +7,7 @@ import numpy as np
 from pydantic import AwareDatetime, Field
 
 from quant_lab.data.models import Candle, Record
+from quant_lab.utils.time import utc_instant
 
 
 class RealizedVolatility(Record):
@@ -38,9 +39,19 @@ def realized_volatility(
         for c in candles
     }
     times = [c.provenance.event_time for c in candles]
-    if len(identities) != 1 or any(a >= b for a, b in zip(times, times[1:], strict=False)):
+    if any(t is None for t in times):
+        raise ValueError("Volatility inputs require event timestamps")
+    absolute_times = [utc_instant(t) for t in times]
+    if len(identities) != 1 or any(
+        a >= b for a, b in zip(absolute_times, absolute_times[1:], strict=False)
+    ):
         raise ValueError("Require one ordered series without duplicate event times")
-    if any(c.provenance.received_at > as_of or c.provenance.event_time > as_of for c in candles):
+    cutoff = utc_instant(as_of)
+    if any(
+        utc_instant(c.provenance.received_at) > cutoff
+        or utc_instant(c.provenance.event_time) > cutoff
+        for c in candles
+    ):
         raise ValueError("Future or unavailable volatility inputs")
     returns = np.diff(np.log([c.close for c in candles]))
     std = float(np.std(returns, ddof=1))
@@ -52,7 +63,7 @@ def realized_volatility(
         feed=candles[0].provenance.feed,
         window_start=times[0],
         window_end=times[-1],
-        latest_input_available_at=max(c.provenance.received_at for c in candles),
+        latest_input_available_at=max((c.provenance.received_at for c in candles), key=utc_instant),
         observed_at=as_of,
         periods_per_year=periods_per_year,
         sample_count=len(returns),
@@ -76,7 +87,9 @@ def _validate_points(points: tuple[VolatilityPoint, ...], as_of: datetime) -> No
     if not points or as_of.tzinfo is None:
         raise ValueError("Require observations and aware as_of")
     if any(
-        p.observed_at > as_of or p.available_at > as_of or p.expiration < as_of.date()
+        utc_instant(p.observed_at) > utc_instant(as_of)
+        or utc_instant(p.available_at) > utc_instant(as_of)
+        or p.expiration < as_of.date()
         for p in points
     ):
         raise ValueError("Future, unavailable or expired volatility observation")

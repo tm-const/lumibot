@@ -9,6 +9,7 @@ from quant_lab.execution.domain import fingerprint
 def quantitative_identity():
     root = files("quant_lab")
     paths = (
+        "utils/time.py",
         "research/datasets.py",
         "research/statistics.py",
         "research/factors.py",

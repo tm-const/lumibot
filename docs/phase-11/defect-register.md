@@ -28,3 +28,13 @@ New reproducible calculation defects found during Phase 11 will be added with
 hand/reference expectations, exact regression names and separate resolution
 receipts. Missing prerequisites cannot be closed by aggregate scores, UI labels
 or passing unrelated nearby unit tests.
+
+Phase 11B reproduced additional clock defects with independent red fixtures:
+
+| ID / severity | Reproduction / actual failure | Repair and evidence | Status |
+|---|---|---|---|
+| TIME-001 High | Repeated-hour Python events bypass earlier PIT cutoffs and can collide in revision keys | Absolute-instant view/validation/key ordering; repeated-hour history regression | Fixed; complete 372-test suite passed |
+| TIME-002 High | Thirty-second assessment deadline lasts 3,630 elapsed seconds across fold | UTC assessment/deadline clock; test_risk_approval_ttl_is_absolute_even_when_clock_crosses_dst_fold | Focused fix passed; no external execution occurred |
+| TIME-003 Medium | Option tenor 48 vs 47/49 elapsed hours; CAGR uses wall rather than elapsed interval | Shared aware elapsed-time helper, spring/fall and hand CAGR cases | Focused fix passed |
+| TIME-004 Medium | Quote freshness, initial scanner cutoff and volatility ordering/availability ignore repeated hour | Absolute quote/cutoff/volatility comparisons; corrected old-scanner replay proves regression | Focused fix passed |
+| REPRO-001 Medium | Newly shared clock dependency could change results without changing existing implementation IDs | Include helper source in backtest/feature/ML/worker identities, with four source-mutation regressions | Fixed; complete 372-test suite passed |

@@ -8,6 +8,7 @@ from scipy.optimize import brentq
 from scipy.special import ndtr
 
 from quant_lab.data.models import Record
+from quant_lab.utils.time import elapsed_seconds
 
 
 class ModelInputs(Record):
@@ -28,7 +29,7 @@ class ModelInputs(Record):
 
     @property
     def years(self) -> float:
-        return (self.expires_at - self.observed_at).total_seconds() / (365 * 86400)
+        return elapsed_seconds(self.expires_at, self.observed_at) / (365 * 86400)
 
 
 class GreekExposure(Record):

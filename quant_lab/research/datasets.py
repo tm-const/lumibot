@@ -169,6 +169,7 @@ def research_identity():
     sources = {
         path: root.joinpath(path).read_text()
         for path in (
+            "utils/time.py",
             "research/datasets.py",
             "data/processing/history.py",
             "models/regime_detection/rules.py",

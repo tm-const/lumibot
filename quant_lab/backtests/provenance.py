@@ -7,6 +7,7 @@ from platform import python_version
 from quant_lab.execution.domain import fingerprint
 
 MODULES = (
+    "utils/time.py",
     "backtests/replay.py",
     "backtests/metrics.py",
     "backtests/validation.py",

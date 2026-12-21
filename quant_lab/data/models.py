@@ -6,6 +6,8 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from quant_lab.utils.time import elapsed_seconds
+
 NonNegative = Annotated[float, Field(ge=0)]
 Positive = Annotated[float, Field(gt=0)]
 
@@ -132,7 +134,7 @@ class OptionQuote(Record):
         if self.provenance.event_time is None:
             flags.append("missing_timestamp")
         else:
-            age = (now - self.provenance.event_time).total_seconds()
+            age = elapsed_seconds(now, self.provenance.event_time)
             if age < 0:
                 flags.append("future_timestamp")
             elif age > max_age_seconds:

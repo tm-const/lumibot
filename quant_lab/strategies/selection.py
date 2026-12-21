@@ -10,6 +10,7 @@ from quant_lab.models.regime_detection.rules import RegimeResult
 from quant_lab.portfolio.management import proposal_greeks
 from quant_lab.strategies.payoff import TransactionCosts, analyze_payoff
 from quant_lab.strategies.registry import StrategyRegistry
+from quant_lab.utils.time import elapsed_seconds, utc_instant
 
 COMPONENTS = frozenset(
     {
@@ -69,7 +70,10 @@ class ScoringEvidence(Record):
 
     @model_validator(mode="after")
     def coherence(self):
-        if self.window_end > self.available_at or not self.components.keys() <= COMPONENTS:
+        if (
+            utc_instant(self.window_end) > utc_instant(self.available_at)
+            or not self.components.keys() <= COMPONENTS
+        ):
             raise ValueError("Invalid historical evidence or components")
         p = self.components.get("probability_of_profit")
         if p is not None and (not 0 <= p <= 1 or self.probability_method is None):
@@ -78,7 +82,7 @@ class ScoringEvidence(Record):
 
 
 def evidence_from_backtest(result, *, available_at, assumptions):
-    if result.equity[-1].at > available_at:
+    if utc_instant(result.equity[-1].at) > utc_instant(available_at):
         raise ValueError("Historical performance is not yet available")
     metrics = result.performance["metrics"]
     return ScoringEvidence(
@@ -143,11 +147,17 @@ def recommend(
         market = markets.get(proposal.underlying)
         if definition is None or market is None:
             reasons.append("unknown_strategy_or_market")
-        if regime.at != now or regime.symbol != proposal.underlying or "unknown" in regime.labels:
+        if (
+            utc_instant(regime.at) != utc_instant(now)
+            or regime.symbol != proposal.underlying
+            or "unknown" in regime.labels
+        ):
             reasons.append("unknown_stale_or_wrong_underlying_regime")
-        if evidence.available_at > now or evidence.window_end > now:
+        if utc_instant(evidence.available_at) > utc_instant(now) or utc_instant(
+            evidence.window_end
+        ) > utc_instant(now):
             reasons.append("future_historical_evidence")
-        elif (now - evidence.available_at).total_seconds() > cfg.maximum_evidence_age_seconds:
+        elif elapsed_seconds(now, evidence.available_at) > cfg.maximum_evidence_age_seconds:
             reasons.append("stale_historical_evidence")
         if evidence.historical_trade_count < cfg.minimum_historical_trades:
             reasons.append("insufficient_historical_trades")
