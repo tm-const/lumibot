@@ -251,3 +251,105 @@ def test_temporal_forecast_and_regime_training_isolation(research_history):
     assert first["training_transition_frequencies"] == second["training_transition_frequencies"]
     assert first["rows"][60]["evaluation"] == "training_fit"
     assert first["rows"][61]["evaluation"] == "filtered_out_of_sample"
+
+
+def ml_plan(times, **updates):
+    from quant_lab.models.forecasting.classical import ModelSpec
+    from quant_lab.research.ml import MLPlan, ResearchSplit
+
+    plan = MLPlan(
+        hypothesis="Synthetic one-day return research, with no profitability claim",
+        features=feature_config(times[41:174]),
+        label=label_config(times[-1]).model_copy(update={"horizon_bars": 1}),
+        split=ResearchSplit(
+            training_end=times[90],
+            validation_end=times[120],
+            calibration_end=times[145],
+            test_end=times[174],
+            purge_seconds=0,
+            embargo_seconds=0,
+        ),
+        candidates=(ModelSpec(kind="ridge", alpha=0.1), ModelSpec(kind="linear")),
+        maximum_trials=2,
+        seed=51,
+    )
+    return type(plan).model_validate({**plan.model_dump(), **updates})
+
+
+def test_ml_training_scaler_purge_and_untouched_holdout(research_history):
+    from quant_lab.models.forecasting.classical import LinearArtifact, predict_json
+    from quant_lab.research.ml import prepare_partitions, run_ml
+
+    data, times = research_history
+    plan = ml_plan(times)
+    frame, _, parts, counts = prepare_partitions(data, plan)
+    report = run_ml(data, plan)
+    assert report["out_of_sample"] is None and len(counts) == 3
+    assert all(r.at < plan.split.calibration_end for r in frame.rows)
+    assert max(r.available_at for r in parts[0]) < plan.split.training_end
+    artifact = LinearArtifact.model_validate(report["artifact"])
+    assert artifact.mean == pytest.approx(np.mean([r.features for r in parts[0]], axis=0))
+    assert artifact.checksum == report["artifact_checksum"]
+    assert counts[0]["purged_labels"] == 2
+    # Deliberately contaminate final-test values and remove final-test outcomes.
+    changed = data.model_copy(
+        update={"events": tuple(e for e in data.events if e.event_time < times[145])}
+    )
+    second = run_ml(changed, plan)
+    assert second["artifact"] == report["artifact"]
+    assert second["selected_trial"] == report["selected_trial"]
+    assert predict_json(artifact, [parts[1][0].features]).shape == (1,)
+    assert report["robustness"]["passed"] is False
+    with pytest.raises(ValueError, match="finite inputs"):
+        predict_json(artifact, [[float("nan")] * len(artifact.feature_ids)])
+
+
+def test_ml_final_test_calibration_and_missing_input_denial(research_history):
+    from quant_lab.models.forecasting.classical import ModelSpec
+    from quant_lab.research.ml import run_ml
+
+    data, times = research_history
+    plan = ml_plan(times, evaluate_test=True)
+    report = run_ml(data, plan)
+    assert report["out_of_sample"]["candidate"]["samples"] >= 20
+    assert report["artifact"]["residual_radius"] >= 0
+    assert report["execution_eligible"] is False
+    classification = plan.model_copy(
+        update={
+            "label": plan.label.model_copy(update={"target": "direction"}),
+            "candidates": (ModelSpec(kind="logistic"),),
+        }
+    )
+    calibrated = run_ml(data, classification)
+    assert calibrated["artifact"]["calibration"] is not None
+    assert 0 <= calibrated["out_of_sample"]["candidate"]["brier"] <= 1
+    assert all(0 <= p <= 1 for p in calibrated["out_of_sample"]["predictions"])
+    missing = data.model_copy(
+        update={"events": tuple(e for e in data.events if e.event_time != times[65])}
+    )
+    with pytest.raises(ValueError, match="Incomplete"):
+        run_ml(missing, plan)
+
+
+def test_safe_artifact_matches_sklearn_and_rejects_shape():
+    from sklearn.linear_model import Ridge
+    from sklearn.preprocessing import StandardScaler
+
+    from quant_lab.models.forecasting.classical import (
+        LinearArtifact,
+        ModelSpec,
+        fit_linear,
+        predict_json,
+    )
+
+    rng = np.random.default_rng(77)
+    x = rng.normal(size=(50, 3))
+    y = 3 * x[:, 0] - x[:, 1] + 0.1 * rng.normal(size=50)
+    artifact = fit_linear(
+        x, y, ("a", "b", "c"), "fixture", ModelSpec(kind="ridge", alpha=2), "regression", 7
+    )
+    scaler = StandardScaler().fit(x)
+    native = Ridge(alpha=2).fit(scaler.transform(x), y)
+    assert predict_json(artifact, x) == pytest.approx(native.predict(scaler.transform(x)))
+    with pytest.raises(ValidationError, match="shape"):
+        LinearArtifact.model_validate({**artifact.model_dump(), "coefficients": [1]})

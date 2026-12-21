@@ -3,6 +3,7 @@
 from datetime import timedelta
 from importlib.metadata import version
 from importlib.resources import files
+from math import floor
 from typing import Literal
 
 import numpy as np
@@ -158,6 +159,7 @@ class LabelRow(Record):
     entry_at: AwareDatetime | None
     label_end: AwareDatetime | None
     label_available_at: AwareDatetime | None
+    expected_label_end: AwareDatetime
     value: float | None
     flags: tuple[str, ...]
 
@@ -211,6 +213,20 @@ def _actions(view, symbol, start, end):
         e.symbol == symbol and e.kind in {"split", "dividend"} and start <= e.event_time <= end
         for e in view.events
     )
+
+
+def _next_bar(at, interval):
+    day = at.date()
+    while True:
+        opened, closed = session(day)
+        if closed is not None and at < closed:
+            if interval == 86400:
+                return closed
+            step = max(1, floor((at - opened).total_seconds() / 60) + 1)
+            candidate = opened + timedelta(minutes=step)
+            if candidate <= closed:
+                return candidate
+        day += timedelta(days=1)
 
 
 def build_features(data: HistoricalDataset, config: FeatureConfig):
@@ -365,13 +381,26 @@ def build_labels(data: HistoricalDataset, frame: FeatureFrame, config: LabelConf
         future = [e for e in bars if e.event_time > row.at]
         index = config.execution_delay_bars - 1
         window = future[index : index + config.horizon_bars + 1]
+        expected_entry = row.at
+        for _ in range(config.execution_delay_bars):
+            expected_entry = _next_bar(expected_entry, frame.config.interval_seconds)
+        expected_end = expected_entry
+        for _ in range(config.horizon_bars):
+            expected_end = _next_bar(expected_end, frame.config.interval_seconds)
         anchor = [e for e in bars if e.event_time <= row.at]
         flags = []
+        if expected_end > config.as_of:
+            flags.append("outcome_extends_cutoff")
         if len(window) != config.horizon_bars + 1:
             flags.append("missing_future_outcome")
-        elif not anchor or not _continuous(
-            [anchor[-1]] + future[: index + config.horizon_bars + 1],
-            frame.config.interval_seconds,
+        elif (
+            window[0].event_time != expected_entry
+            or window[-1].event_time != expected_end
+            or not anchor
+            or not _continuous(
+                [anchor[-1]] + future[: index + config.horizon_bars + 1],
+                frame.config.interval_seconds,
+            )
         ):
             flags.append("missing_or_misaligned_outcome")
         elif _actions(view, frame.config.symbol, window[0].event_time, window[-1].event_time):
@@ -405,6 +434,7 @@ def build_labels(data: HistoricalDataset, frame: FeatureFrame, config: LabelConf
                 entry_at=window[0].event_time if window else None,
                 label_end=window[-1].event_time if complete else None,
                 label_available_at=max(e.available_at for e in window) if complete else None,
+                expected_label_end=expected_end,
                 value=value,
                 flags=tuple(flags),
             )
