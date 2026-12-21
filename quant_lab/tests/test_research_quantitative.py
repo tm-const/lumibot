@@ -353,3 +353,58 @@ def test_safe_artifact_matches_sklearn_and_rejects_shape():
     assert predict_json(artifact, x) == pytest.approx(native.predict(scaler.transform(x)))
     with pytest.raises(ValidationError, match="shape"):
         LinearArtifact.model_validate({**artifact.model_dump(), "coefficients": [1]})
+
+
+def allocation_request(times, **updates):
+    from quant_lab.execution.demo import example_limits
+    from quant_lab.research.allocation import AllocationRequest
+
+    # Orthogonal centered columns give a known diagonal covariance ratio 1:4.
+    x = np.tile([-0.01, -0.01, 0.01, 0.01], 10)
+    y = np.tile([-0.02, 0.02, -0.02, 0.02], 10)
+    request = AllocationRequest(
+        symbols=("ONE", "TWO"),
+        returns=tuple(zip(x, y, strict=True)),
+        observation_times=times[:40],
+        availability_times=times[:40],
+        training_end=times[40],
+        sectors=("a", "b"),
+        sector_caps={"a": 1, "b": 1},
+        previous_weights=(0.5, 0.5),
+        minimum_weights=(0, 0),
+        maximum_weights=(1, 1),
+        liquidity_caps=(1, 1),
+        invested_fraction=1,
+        maximum_turnover=2,
+        capital=100,
+        existing_reserved_risk=0,
+        risk_limits=example_limits().model_copy(update={"minimum_buying_power": 0}),
+        method="minimum_variance",
+        covariance_shrinkage=0,
+        risk_aversion=1,
+        transaction_cost_bps=0,
+        cvar_confidence=0.95,
+    )
+    return AllocationRequest.model_validate({**request.model_dump(), **updates})
+
+
+def test_allocation_analytical_solution_and_hard_constraints(research_history):
+    from quant_lab.research.allocation import allocate
+
+    _, times = research_history
+    q = allocation_request(times)
+    result = allocate(q)
+    assert result["weights"]["ONE"] == pytest.approx(0.8, abs=0.001)
+    assert result["weights"]["TWO"] == pytest.approx(0.2, abs=0.001)
+    assert not result["constraint_violations"]
+    constrained = allocate(q.model_copy(update={"maximum_weights": (0.6, 0.9)}))
+    assert constrained["weights"]["ONE"] <= 0.600001
+    cvar = allocate(q.model_copy(update={"method": "cvar", "maximum_turnover": 0.2}))
+    assert cvar["turnover"] <= 0.200001
+    assert cvar["execution_eligible"] is False
+    with pytest.raises(ValueError, match="defaults to deny"):
+        allocate(q.model_copy(update={"risk_limits": None}))
+    with pytest.raises(ValueError, match="No allocation"):
+        allocate(q.model_copy(update={"maximum_turnover": 0, "maximum_weights": (0.4, 1)}))
+    with pytest.raises(ValidationError, match="training cutoff"):
+        allocation_request(times, training_end=times[10])
