@@ -92,7 +92,12 @@ def main():
         command("network", "create", network)
         made_network = True
         with tempfile.TemporaryDirectory(prefix="quant-container-") as private:
+            from cryptography.fernet import Fernet
+
             secret = Path(private) / "access"
+            backup_secret = Path(private) / "backup"
+            backup_secret.write_bytes(Fernet.generate_key())
+            backup_secret.chmod(0o644)
             value = secrets.token_urlsafe(32)
             secret.write_text(value)
             # Parent directory is private; mount grants this fixture only to our container UID.
@@ -125,8 +130,12 @@ def main():
                 f"type=volume,src={volume},dst=/state",
                 "--mount",
                 f"type=bind,src={secret},dst=/run/secrets/access,readonly",
+                "--mount",
+                f"type=bind,src={backup_secret},dst=/run/secrets/backup,readonly",
                 "--env",
                 "QUANT_TERMINAL_ADMIN_TOKEN_FILE=/run/secrets/access",
+                "--env",
+                "QUANT_TERMINAL_BACKUP_KEY_FILE=/run/secrets/backup",
                 "--env",
                 "QUANT_TERMINAL_ORIGIN=" + origin,
                 args.image,
@@ -173,12 +182,30 @@ def main():
             completed = wait_for(finished_job)
             if completed["status"] != "succeeded":
                 raise RuntimeError("Synthetic research worker failed")
+            if request("/system/ready")[0] != 200:
+                raise RuntimeError("Container readiness failed")
+            if request("/ops/research-pause", {"paused": True})[0] != 200:
+                raise RuntimeError("Persistent research pause failed")
+            before_backup = time.perf_counter()
+            code, snapshot = request("/ops/backups", {})
+            if code != 201:
+                raise RuntimeError("Container encrypted snapshot failed")
+            report["backup_seconds"] = time.perf_counter() - before_backup
+            before_restore = time.perf_counter()
+            code, verified = request("/ops/backups/" + snapshot["data"]["id"] + "/verify", {})
+            if code != 200 or not verified["data"]["research_paused"]:
+                raise RuntimeError("Container isolated restore verification failed")
+            report["isolated_restore_seconds"] = time.perf_counter() - before_restore
             command("restart", container)
             wait_for(lambda: request("/system/health")[0] == 200)
             if {d["id"] for d in request("/market/datasets")[1]["data"]} != baseline:
                 raise RuntimeError("Container restart changed retained history")
             if request("/jobs/" + key)[1]["data"]["status"] != "succeeded":
                 raise RuntimeError("Container restart lost a completed result")
+            if not request("/ops/status")[1]["data"]["research_paused"]:
+                raise RuntimeError("Container restart lost administrative pause")
+            if request("/ops/research-pause", {"paused": False})[0] != 200:
+                raise RuntimeError("Explicit research resume failed")
             if request("/execution/orders", {})[0] != 403:
                 raise RuntimeError("Execution boundary did not deny submission")
             _, active = request("/jobs", job, headers={"Idempotency-Key": "container-interrupted"})
@@ -208,6 +235,9 @@ def main():
                 persistent_restart=True,
                 forced_shutdown_recovery=True,
                 execution_denied=True,
+                operational_readiness=True,
+                encrypted_backup_isolated_restore=True,
+                persistent_research_pause=True,
                 private_bridge_loopback_publish=True,
                 cleanup_owned_resources=True,
             )

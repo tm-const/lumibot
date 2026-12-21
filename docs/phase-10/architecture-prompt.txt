@@ -1,0 +1,14 @@
+Use case: infographic-diagram. Create a precise final technical diagram on white background, landscape, crisp typography, navy borders and teal fills. No characters, logos, icons, decoration or performance claims. Title "Quant Platform — Private Research Architecture".
+Simple composition: Left small box "Private browser" with one rightward arrow labelled "Session + CSRF" to central large outline boundary "One non-root application container".
+Within central boundary make a vertical stack of exactly three boxes, with generous spacing:
+1. "React terminal"
+2. "FastAPI /api/v1" with smaller second line "Research • Deterministic risk • Monitoring"
+3. "One bounded research subprocess" with smaller second line "Fixed tasks • No network • Time limits"
+Connect 1 to 2 with a straight downward arrow. Connect 2 to 3 with a straight downward arrow labelled "Persistent job queue". Arrowheads point downward only.
+Under the container boundary put a single storage box "Private state volume" with two equal columns labelled "SQLite: sessions, jobs, research, audit" and "DuckDB: retained history". Connect bottom of container to top of storage with a straight downward arrow. Under storage a box "Encrypted snapshots → isolated restore" and subtitle "New directory • Research paused • Sessions removed", connected by one downward arrow.
+To right put dashed outline boundary "Unavailable / operator managed". Inside place three vertically separated text boxes with NO connections to central container:
+"Market data adapters: explicit IEX / indicative"
+"AI inference: pending qualification"
+"Alpaca paper submission: DISABLED"
+Footer "Loopback publication • Private state volume • No live execution".
+Every label exact, legible with no overlaps or truncation. All arrows short straight and clearly connected. No brackets, orphan lines, tangled or branched arrows. These logical modules share one application; no Redis, PostgreSQL, Kubernetes, active broker or extra services.

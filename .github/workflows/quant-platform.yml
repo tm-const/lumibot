@@ -1,0 +1,100 @@
+name: Quant platform offline qualification
+
+on:
+  pull_request:
+    branches: [quant-platform]
+    paths: ['quant_lab/**', 'terminal/**', 'requirements-quant*', 'scripts/*quant*', '.github/workflows/quant-platform.yml']
+  push:
+    branches: [quant-platform]
+    paths: ['quant_lab/**', 'terminal/**', 'requirements-quant*', 'scripts/*quant*', '.github/workflows/quant-platform.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quant-platform-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    # This prepared workflow must not start paid/private runners without review.
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 35
+    env:
+      PYTHON_DOTENV_DISABLED: '1'
+      LUMIBOT_DISABLE_DOTENV: '1'
+      LUMIBOT_CACHE_FOLDER: .cache/lumibot
+      MPLCONFIGDIR: .matplotlib
+      XDG_CACHE_HOME: .cache
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      NUMEXPR_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12.16'
+          cache: pip
+          cache-dependency-path: terminal/requirements-linux-arm64.lock.txt
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.19.0'
+          cache: npm
+          cache-dependency-path: terminal/package-lock.json
+      - name: Install the qualified Linux ARM64 environment
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --no-deps -r terminal/requirements-linux-arm64.lock.txt
+          .venv/bin/python -m pip install --no-build-isolation --no-deps -e . -e './quant_lab[terminal,research]' ruff==0.17.8
+          .venv/bin/python -m pip check
+      - name: Lint and offline regression, migration and recovery tests
+        run: |
+          .venv/bin/ruff check --config quant_lab/pyproject.toml quant_lab
+          .venv/bin/ruff format --check --config quant_lab/pyproject.toml quant_lab
+          timeout 1200s .venv/bin/python -m pytest -c quant_lab/pyproject.toml quant_lab/tests
+      - name: Typecheck, frontend tests and build
+        run: |
+          npm --prefix terminal ci
+          npm --prefix terminal test
+          npm --prefix terminal run licenses
+          npm --prefix terminal run build
+      - name: Install the matched browser and exercise offline UI workflows
+        run: |
+          terminal/node_modules/.bin/playwright install --with-deps chromium
+          timeout 1200s node terminal/scripts/run-e2e.mjs
+      - name: Build and qualify an isolated native container
+        run: |
+          docker build -f terminal/Dockerfile -t quant-platform:phase10-local .
+          .venv/bin/python scripts/qualify_quant_container.py
+      - name: State the qualification boundary
+        run: |
+          echo 'Offline tests and local container only; no model, data-provider, brokerage or deployment calls.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Security advisories are a separate blocking job; this workflow does not authorize paper execution.' >> "$GITHUB_STEP_SUMMARY"
+
+  advisories:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12.16'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.19.0'
+      - name: Python advisory scan, without installing application packages
+        run: |
+          python -m venv .audit
+          .audit/bin/python -m pip install pip-audit==2.10.1
+          .audit/bin/pip-audit -r terminal/requirements-linux-arm64.lock.txt --no-deps --disable-pip --format json --output python-advisories.json
+      - name: JavaScript advisory scan
+        if: '!cancelled()'
+        run: npm --prefix terminal audit --package-lock-only --audit-level=moderate

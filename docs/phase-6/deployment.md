@@ -1,5 +1,13 @@
 # Deployment candidate
 
+Historical Phase 6 candidate notes follow. Current qualified local containers,
+mounted credentials, schema 2 and recovery procedures are documented in
+[Phase 10 local development](../phase-10/local-development.md),
+[private deployment](../phase-10/server-deployment.md) and
+[backup/recovery](../phase-10/backup-recovery.md). Use those current commands;
+the earlier env-token Compose example below is superseded. No external deployment
+or continuous paper acceptance is implied.
+
 The tested startup path is [local development](development.md). Docker files are
 a candidate, **not a qualified image**. Docker Desktop 29.9.3 was found outside
 PATH and started; Compose 5.7.0 configuration validation passed. A Linux ARM64

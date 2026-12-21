@@ -124,4 +124,4 @@ Priority is qualified PIT inputs, independent replay/risk and stronger temporal/
 cross-asset/cost validation, followed by real forward evidence and qualified
 Login with ChatGPT specialist integration. More complex models need measured
 benefit first. Paper execution remains blocked by Phase 7; AI cannot authorize
-execution or bypass limits. Complete/review Phase 9 before any Phase 10 work.
+execution or bypass limits. Phase 9 remains incomplete. The user subsequently authorized Phase 10 infrastructure work while preserving these blockers; Phase 10 does not retroactively qualify Phase 9.

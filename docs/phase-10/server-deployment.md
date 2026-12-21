@@ -35,6 +35,6 @@ an unsupported database or deleting operator state. Never use `down -v` against
 live operator volumes.
 
 The private-deployment gate is still conditional on remaining security advisory,
-backup/restore and operational qualification. Continuous paper testing remains
+hosted CI, container advisory scanning and sustained operational qualification. Local encrypted fixture restoration is verified; host-loss and real-paper recovery remain pending. Continuous paper testing remains
 blocked by Phase 7, and no Compose setting enables submission. This preparation
 does not authorize an external deployment, paid host or real-money operation.
