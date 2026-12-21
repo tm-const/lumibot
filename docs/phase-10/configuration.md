@@ -45,3 +45,18 @@ The CLI applies it to Uvicorn connection/task admission and the listen backlog,
 with a five-second keepalive timeout. HTTP deadlines cover incoming bodies and
 response creation. A timeout cannot roll back an already committed synchronous
 operation: reconcile state and use the original idempotency key on retry.
+
+| Operational variable | Default / bounds |
+|---|---|
+| QUANT_TERMINAL_LOG_MAXIMUM_MB | 5 MiB; 1–20, plus three rotated files |
+| QUANT_TERMINAL_AUDIT_RETENTION_DAYS | 30; 1–365; audit, alerts and schedule receipts |
+| QUANT_TERMINAL_MINIMUM_FREE_DISK_MB | 256; 16–100000; readiness/alert threshold |
+| QUANT_TERMINAL_MEMORY_ALERT_MB | 1536; 64–100000; process RSS alert threshold |
+| QUANT_TERMINAL_BACKUP_KEY or _FILE | absent; independent valid Fernet key, server-only |
+| QUANT_TERMINAL_BACKUP_INTERVAL_HOURS | 0/off; 0–168, positive requires key and worker |
+| QUANT_TERMINAL_BACKUP_RETENTION_HOURS | 24; 1–168, clipped to source expiry |
+| QUANT_TERMINAL_BACKUP_MAXIMUM_MB | 64; 8–256; combined plaintext envelope |
+
+Backup work is serialized, with at most eight retained archives. These are
+application limits, not license permissions or host-level quotas. See the
+[monitoring](monitoring.md) and [recovery](backup-recovery.md) runbooks.

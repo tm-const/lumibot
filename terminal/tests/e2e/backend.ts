@@ -10,10 +10,12 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 export const test = base.extend<{
   backend: { url: string; token: string };
   deploymentMode: "demo" | "research";
+  backupConfigured: boolean;
 }>({
   deploymentMode: ["demo", { option: true }],
+  backupConfigured: [false, { option: true }],
   backend: [
-    async ({ deploymentMode }, use, info) => {
+    async ({ deploymentMode, backupConfigured }, use, info) => {
       const socket = createServer();
       await new Promise<void>((done, reject) => {
         socket.once("error", reject);
@@ -41,6 +43,14 @@ export const test = base.extend<{
         ...process.env,
         QUANT_TERMINAL_ADMIN_TOKEN: token,
         QUANT_TERMINAL_ORIGIN: url,
+        ...(backupConfigured
+          ? {
+              QUANT_TERMINAL_BACKUP_KEY: randomBytes(32)
+                .toString("base64")
+                .replaceAll("+", "-")
+                .replaceAll("/", "_"),
+            }
+          : {}),
         PYTHON_DOTENV_DISABLED: "1",
         LUMIBOT_DISABLE_DOTENV: "1",
         MPLCONFIGDIR: resolve(root, ".matplotlib"),

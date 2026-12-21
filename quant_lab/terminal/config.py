@@ -30,6 +30,26 @@ class TerminalConfig(Record):
     worker_enabled: bool = True
     request_timeout_seconds: float = Field(default=30, ge=1, le=300)
     maximum_http_concurrency: int = Field(default=32, ge=4, le=128)
+    log_maximum_mb: int = Field(default=5, ge=1, le=20)
+    audit_retention_days: int = Field(default=30, ge=1, le=365)
+    minimum_free_disk_mb: int = Field(default=256, ge=16, le=100000)
+    memory_alert_mb: int = Field(default=1536, ge=64, le=100000)
+    backup_key: SecretStr | None = Field(default=None, exclude=True, repr=False)
+    backup_interval_hours: int = Field(default=0, ge=0, le=168)
+    backup_retention_hours: int = Field(default=24, ge=1, le=168)
+    backup_maximum_mb: int = Field(default=64, ge=8, le=256)
+
+    @field_validator("backup_key")
+    @classmethod
+    def valid_backup_key(cls, value):
+        if value is not None:
+            from cryptography.fernet import Fernet
+
+            try:
+                Fernet(value.get_secret_value().encode())
+            except (ValueError, TypeError):
+                raise ValueError("A valid independent Fernet backup key is required") from None
+        return value
 
     @field_validator("origin")
     @classmethod
@@ -57,6 +77,8 @@ class TerminalConfig(Record):
 
     @model_validator(mode="after")
     def security(self):
+        if self.backup_interval_hours and self.backup_key is None:
+            raise ValueError("Scheduled backups require an explicit backup key")
         tokens = [
             s.get_secret_value()
             for s in (self.admin_token, self.researcher_token, self.viewer_token)
@@ -92,6 +114,13 @@ class TerminalConfig(Record):
             "maximum_queued_jobs": ("MAXIMUM_QUEUED_JOBS", int),
             "request_timeout_seconds": ("REQUEST_TIMEOUT_SECONDS", float),
             "maximum_http_concurrency": ("MAXIMUM_HTTP_CONCURRENCY", int),
+            "log_maximum_mb": ("LOG_MAXIMUM_MB", int),
+            "audit_retention_days": ("AUDIT_RETENTION_DAYS", int),
+            "minimum_free_disk_mb": ("MINIMUM_FREE_DISK_MB", int),
+            "memory_alert_mb": ("MEMORY_ALERT_MB", int),
+            "backup_interval_hours": ("BACKUP_INTERVAL_HOURS", int),
+            "backup_retention_hours": ("BACKUP_RETENTION_HOURS", int),
+            "backup_maximum_mb": ("BACKUP_MAXIMUM_MB", int),
         }
         config = {}
         for field, (name, parse) in fields.items():
@@ -106,6 +135,9 @@ class TerminalConfig(Record):
             value = secret_value(values, key)
             if value is not None:
                 config[role + "_token"] = SecretStr(value)
+        backup_key = secret_value(values, "QUANT_TERMINAL_BACKUP_KEY")
+        if backup_key is not None:
+            config["backup_key"] = SecretStr(backup_key)
         config.update(explicit)
         return cls(**config)
 

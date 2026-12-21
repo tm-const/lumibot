@@ -9,6 +9,7 @@ import {
 } from "../api";
 import type { TerminalContext } from "../context";
 import AIResearch from "./AIResearch";
+import Operations from "./Operations";
 import {
   Card,
   Chart,
@@ -126,6 +127,7 @@ export default function Research({
           ]}
         />
       </Card>
+      <Operations context={context} />
     </>
   );
 }

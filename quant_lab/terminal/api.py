@@ -131,10 +131,15 @@ def create_app(config: TerminalConfig):
 
         runner = JobRunner(store, config)
         app.state.runner = runner
-        if config.worker_enabled:
-            runner.start()
-        yield
-        runner.close()
+        try:
+            if config.worker_enabled:
+                runner.start()
+            yield
+        finally:
+            try:
+                runner.close()
+            finally:
+                app.state.operations.close()
 
     app = FastAPI(
         title="Quant Research Terminal",
@@ -238,6 +243,13 @@ def create_app(config: TerminalConfig):
                 "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; "
                 "connect-src 'self'; object-src 'none'; base-uri 'none'; "
                 "frame-src 'self'; frame-ancestors 'self'"
+            )
+        if request.url.path.startswith("/api/"):
+            app.state.operations.request(
+                request.state.request_id,
+                getattr(route, "name", "unknown_route"),
+                response.status_code,
+                elapsed,
             )
         return response
 
@@ -761,6 +773,9 @@ def create_app(config: TerminalConfig):
     from quant_lab.operations.scheduling import install_schedules
 
     install_schedules(app, envelope)
+    from quant_lab.operations.monitoring import install_operations
+
+    install_operations(app, envelope)
     if config.frontend_dir.is_dir():
         assets = config.frontend_dir / "assets"
         if assets.is_dir():

@@ -346,6 +346,9 @@ class JobRunner:
             try:
                 self.heartbeat()
                 self.store.purge_expired()
+                operations = getattr(self.store, "operations", None)
+                if operations:
+                    operations.maintenance()
                 if time.monotonic() - self.last_schedule_tick >= 1:
                     from quant_lab.operations.scheduling import tick
 

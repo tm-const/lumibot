@@ -1649,3 +1649,20 @@ paper-mode switches are otherwise consistent. See
 The CLI applies the bound to Uvicorn admission and backlog, with five-second
 keepalive. Request deadlines cover body collection and response creation;
 a timeout does not undo an already committed synchronous operation.
+
+Operational settings are server-only and do not change upstream defaults:
+``QUANT_TERMINAL_LOG_MAXIMUM_MB`` (5, range 1–20),
+``QUANT_TERMINAL_AUDIT_RETENTION_DAYS`` (30, range 1–365),
+``QUANT_TERMINAL_MINIMUM_FREE_DISK_MB`` (256, range 16–100000), and
+``QUANT_TERMINAL_MEMORY_ALERT_MB`` (1536, range 64–100000).
+Logs retain three rotated files. Audit, local alerts and schedule receipts share
+the configured time retention.
+
+``QUANT_TERMINAL_BACKUP_KEY`` or its mutually exclusive ``_FILE`` variant accepts
+an independent valid Fernet key. It is excluded from serialization and worker
+environments. ``QUANT_TERMINAL_BACKUP_INTERVAL_HOURS`` defaults to 0 (off, range
+0–168); a positive interval requires a key and the research worker.
+``QUANT_TERMINAL_BACKUP_RETENTION_HOURS`` defaults to 24 (1–168), clipped to source
+expiry. ``QUANT_TERMINAL_BACKUP_MAXIMUM_MB`` defaults to 64 (8–256), bounding
+combined plaintext. At most eight archives are retained. See
+``docs/phase-10/backup-recovery.md`` before configuring retention or recovery.

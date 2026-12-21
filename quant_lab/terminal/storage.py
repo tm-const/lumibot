@@ -72,6 +72,7 @@ class TerminalStore:
         self.market_lock = threading.RLock()
         self.operation_lock = self.market_lock
         self.maintenance_lock = threading.Lock()
+        self.backup_lock = threading.Lock()
         self.next_maintenance = 0.0
         self.evidence_maintenance = None
         with self.connection() as db:
